@@ -37,10 +37,10 @@ Names in `secrets` and `settings` start with the module's own: `ROWSEEK_`.
 
 ### `app` or `own`
 
-| Choose | When the module                            | Today                                           |
-| ------ | ------------------------------------------ | ----------------------------------------------- |
-| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin |
-| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket         |
+| Choose | When the module                            | Today                                            |
+| ------ | ------------------------------------------ | ------------------------------------------------ |
+| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin  |
+| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch |
 
 Both are on the project's one Postgres, so there is one server to run and back up. A module with a database of its own cannot clash with the user's tables or migrations, and its access rules cannot read them.
 
@@ -48,21 +48,26 @@ The database is at `postgres:5432`. In a name, a hyphen becomes an underscore fo
 
 ## `service`
 
-| Field     | What it is                                                                                |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `image`   | `repository`, `tag` and `digest`. The digest is what runs                                 |
-| `command` | Arguments, one in each item                                                               |
-| `port`    | `container`, and `host`: the default on 127.0.0.1                                         |
-| `health`  | `path`, and `probe`: how the container is asked                                           |
-| `env`     | Environment. A value may hold `${NAME}`, where `NAME` is in `uses` or is the module's own |
-| `volumes` | Named volumes: `name` and `path`                                                          |
-| `keySet`  | How `env` changes in a project with a sign-in module, below                               |
+| Field         | What it is                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image`       | `repository`, `tag` and `digest`. The digest is what runs                                                                                                                       |
+| `command`     | Arguments, one in each item                                                                                                                                                     |
+| `port`        | `container`, and `host`: the default on 127.0.0.1                                                                                                                               |
+| `health`      | `path`, and `probe`: how the container is asked                                                                                                                                 |
+| `env`         | Environment. A value may hold `${NAME}`, where `NAME` is in `uses` or is the module's own                                                                                       |
+| `volumes`     | Named volumes: `name` and `path`                                                                                                                                                |
+| `keySet`      | How `env` changes in a project with a sign-in module, below                                                                                                                     |
+| `limits`      | The most it may use: `memoryMb` (up to 16384), `cpus` (up to 16) and `processes` (up to 4096). Give at least one                                                                |
+| `readOnly`    | Its files cannot be changed, but for its volumes and `/tmp`, which is in memory: `tmpMb`, up to 1024. It counts towards `memoryMb` and must be less. No volume may be at `/tmp` |
+| `stopSeconds` | How long a stop waits before Docker ends it, up to 120. 10 when left out                                                                                                        |
 
 | `probe`       | The container is asked by                 |
 | ------------- | ----------------------------------------- |
 | `image`       | The image's own `HEALTHCHECK`             |
 | `command`     | `health.command`, a command in the image  |
 | `bun`, `wget` | That program in the image, calling `path` |
+
+`companions` take the same fields but `keySet`. A module's `setup` step has the `limits` and `readOnly` of `service`. No swap is used beyond `memoryMb`, and no program can be started directly from `/tmp`. To change a limit in your project, set `mem_limit` and `memswap_limit`, `cpu_quota` (100000 is one CPU, and not `cpus`) or `pids_limit` in `compose.override.yaml`.
 
 A module's containers run with no Linux capabilities and may not gain privileges. A module that needs one does not fit version 1.
 

@@ -31,6 +31,9 @@ export const CORE_SERVICES: readonly string[] = [
 /** For steps that run once before a module. Postgres refuses one of two that grant rights on the same database at one moment; tried again, it succeeds. */
 export const STEP_RESTART = "on-failure:5";
 
+/** Postgres writes a statement that fails to its log, and some of these hold a password. */
+const NO_STATEMENT_IN_LOG = "-c log_min_error_statement=panic";
+
 /** One-shot SQL as the superuser, safe to repeat: it runs again on every `docker compose up`. */
 export function sqlStep(environment: Readonly<Record<string, string>>) {
   return {
@@ -50,7 +53,7 @@ export function sqlStep(environment: Readonly<Record<string, string>>) {
       PGHOST: "postgres",
       PGUSER: "postgres",
       PGDATABASE: "app",
-      PGOPTIONS: `-c search_path=${ADMIN_SEARCH_PATH}`,
+      PGOPTIONS: `-c search_path=${ADMIN_SEARCH_PATH} ${NO_STATEMENT_IN_LOG}`,
       PGPASSWORD: required("POSTGRES_PASSWORD"),
       ...environment,
     },

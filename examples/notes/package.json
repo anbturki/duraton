@@ -6,9 +6,9 @@
     "durarun": "0.1.0-alpha.4",
     "jose": "6.3.1",
     "pg": "8.23.1",
-    "pgbucket": "0.1.0-alpha.2",
+    "pgbucket": "0.1.0-alpha.3",
     "pgchannel": "0.1.0-alpha.2",
-    "rowseek": "0.1.0-alpha.2"
+    "rowseek": "0.1.0-alpha.3"
   },
   "devDependencies": {
     "@types/pg": "8.23.1"

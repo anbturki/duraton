@@ -387,6 +387,11 @@ export async function planModules(
   const signInNow = () => JSON.stringify(signInOf(draft));
   const recorded = signInNow();
   await restoreSignIn(draft);
+  // A project made by an earlier release has its core files.
+  if (added.length && !draft.isNew) {
+    draft.start();
+    await draft.writeCore();
+  }
   const restored = signInNow();
   for (const name of removed) await planRemove(draft, name);
   // First, so the others are written for it at once.

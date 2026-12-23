@@ -13,6 +13,7 @@ import {
   passwordVariableOf,
   portVariableOf,
   replaceReferences,
+  TEMPORARY_FOLDER,
 } from "./manifest.ts";
 import {
   DATABASE_READY,
@@ -76,6 +77,26 @@ function environmentOf(manifest: Manifest, env: Container["env"]) {
   );
 }
 
+/** A quota in place of `cpus`, which Docker refuses on a machine that has fewer. */
+const CPU_PERIOD_MICROSECONDS = 100_000;
+
+function confinementOf({ limits, readOnly }: Container) {
+  const memory = limits?.memoryMb && `${limits.memoryMb}m`;
+  const quota =
+    limits?.cpus && Math.round(limits.cpus * CPU_PERIOD_MICROSECONDS);
+  return {
+    mem_limit: memory,
+    memswap_limit: memory,
+    cpu_period: quota && CPU_PERIOD_MICROSECONDS,
+    cpu_quota: quota,
+    pids_limit: limits?.processes,
+    read_only: readOnly ? true : undefined,
+    tmpfs: readOnly && [
+      `${TEMPORARY_FOLDER}:size=${readOnly.tmpMb}m,mode=1777,noexec,nosuid,nodev`,
+    ],
+  };
+}
+
 function containerOf(
   manifest: Manifest,
   container: Container,
@@ -94,6 +115,8 @@ function containerOf(
       : undefined,
     healthcheck: healthcheckOf(container.health, port.container),
     restart: "unless-stopped",
+    stop_grace_period: container.stopSeconds && `${container.stopSeconds}s`,
+    ...confinementOf(container),
     ...HARDENING,
   };
 }
@@ -118,6 +141,7 @@ function setupStepOf(manifest: Manifest, dependsOn: object) {
     healthcheck: { disable: true },
     restart: STEP_RESTART,
     depends_on: dependsOn,
+    ...confinementOf(service),
     ...HARDENING,
   };
 }

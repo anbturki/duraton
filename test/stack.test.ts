@@ -40,6 +40,10 @@ const ALONE = {
     url: "http://127.0.0.1:3871/v1/environments",
     key: "ASKSEAL_ADMIN_KEY",
   },
+  fnporch: {
+    url: "http://127.0.0.1:3991/v1/functions",
+    key: "FNPORCH_ADMIN_KEY",
+  },
 } as const;
 
 const SIGN_IN = {
@@ -57,7 +61,7 @@ async function expectDone(folder: string, command: readonly string[]) {
   throw new Error(`${command.join(" ")}\n${ran.output}\n${logs}`);
 }
 
-/** What the containers that failed said, and Postgres, which logs a failed statement with the passwords in it. */
+/** What the containers that failed said, and Postgres, with the values of `.env` masked. */
 async function logsOfFailed(folder: string) {
   const format = "{{.Service}} {{.ExitCode}} {{.Health}}";
   const list = ["docker", "compose", "ps", "-a", "--format", format];
@@ -333,6 +337,25 @@ async function tokenFromClient(folder: string, email: string) {
   return output.trim();
 }
 
+const WHO_AM_I = `export default async (request) => {
+  const neighbour = await fetch("http://pgchannel:8080/readyz").then(() => "reached", () => "closed");
+  return Response.json({ user: request.headers.get("x-fnporch-user"), neighbour });
+}`;
+
+/** A function for signed-in users, which answers with the user's id and tries to call another module. */
+async function deployFunction(folder: string) {
+  const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+  const deployed = await fetch(`${ALONE.fnporch.url}/whoami`, {
+    method: "PUT",
+    headers: {
+      authorization: `Bearer ${env.FNPORCH_ADMIN_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ code: WHO_AM_I, access: "user" }),
+  });
+  if (!deployed.ok) throw new Error(await deployed.text());
+}
+
 /** What each module that checks tokens answers to one, beside its publishable key. */
 async function answersTo(folder: string, token: string, id: string) {
   const env = parseEnv(await Bun.file(join(folder, ".env")).text());
@@ -340,24 +363,26 @@ async function answersTo(folder: string, token: string, id: string) {
   const headers = { apikey: key, authorization: `Bearer ${token}` };
   const post = { method: "POST", headers };
   const json = { ...headers, "content-type": "application/json" };
-  const [rowdoor, rowhook, rowseek, pgbucket, pgchannel] = await Promise.all([
-    fetch("http://127.0.0.1:3851/rest/v1/notes?select=owner_id", { headers }),
-    fetch("http://127.0.0.1:3981/webhooks/v1/endpoints", { headers }),
-    fetch("http://127.0.0.1:3834/v1/indexes/notes/query", {
-      method: "POST",
-      headers: json,
-      body: JSON.stringify({ mode: "keyword", text: "lighthouse" }),
-    }),
-    fetch(
-      `http://127.0.0.1:3833/storage/v1/object/attachments/${id}/${crypto.randomUUID()}.txt`,
-      { ...post, body: new Blob(["hello"], { type: "text/plain" }) },
-    ),
-    run(folder, ["bun", "-e", JOIN], {
-      TOKEN: token,
-      TOPIC: `notes:${id}`,
-      KEY: key,
-    }),
-  ]);
+  const [rowdoor, rowhook, rowseek, pgbucket, fnporch, pgchannel] =
+    await Promise.all([
+      fetch("http://127.0.0.1:3851/rest/v1/notes?select=owner_id", { headers }),
+      fetch("http://127.0.0.1:3981/webhooks/v1/endpoints", { headers }),
+      fetch("http://127.0.0.1:3834/v1/indexes/notes/query", {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ mode: "keyword", text: "lighthouse" }),
+      }),
+      fetch(
+        `http://127.0.0.1:3833/storage/v1/object/attachments/${id}/${crypto.randomUUID()}.txt`,
+        { ...post, body: new Blob(["hello"], { type: "text/plain" }) },
+      ),
+      fetch("http://127.0.0.1:3991/f/whoami", { headers }),
+      run(folder, ["bun", "-e", JOIN], {
+        TOKEN: token,
+        TOPIC: `notes:${id}`,
+        KEY: key,
+      }),
+    ]);
   const rows = rowdoor.ok ? await rowdoor.json() : [];
   return {
     statuses: {
@@ -365,7 +390,9 @@ async function answersTo(folder: string, token: string, id: string) {
       rowhook: rowhook.status,
       rowseek: rowseek.status,
       pgbucket: pgbucket.status,
+      fnporch: fnporch.status,
     },
+    caller: fnporch.ok ? await fnporch.json() : null,
     channel: pgchannel.output.trim(),
     owners: rows.map((each: { owner_id: string }) => each.owner_id),
   };
@@ -380,10 +407,17 @@ async function expectOneSignIn(folder: string) {
       `insert into public.notes (owner_id, title, body) values ('${id}', 'Lighthouse', 'Paint it');`,
     ]),
   );
+  await deployFunction(folder);
   const accepted = await tokenFromClient(folder, email);
-  const { statuses, channel, owners } = await answersTo(folder, accepted, id);
-  expect({ statuses, channel, owners }).toEqual({
-    statuses: { rowdoor: 200, rowhook: 200, rowseek: 200, pgbucket: 201 },
+  expect(await answersTo(folder, accepted, id)).toEqual({
+    statuses: {
+      rowdoor: 200,
+      rowhook: 200,
+      rowseek: 200,
+      pgbucket: 201,
+      fnporch: 200,
+    },
+    caller: { user: id, neighbour: "closed" },
     channel: "joined",
     owners: [id],
   });
@@ -426,6 +460,7 @@ async function expectRefused(
     rowhook: 401,
     rowseek: 401,
     pgbucket: 401,
+    fnporch: 401,
   });
 }
 

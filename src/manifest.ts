@@ -12,6 +12,7 @@ import {
   TOKEN_VALUES,
 } from "./constants.ts";
 
+export const TEMPORARY_FOLDER = "/tmp";
 const REFERENCE = /\$\{([A-Z][A-Z0-9_]*)\}/g;
 
 const described = (schema: z.ZodString, text: string) => schema.describe(text);
@@ -97,6 +98,24 @@ const health = z.discriminatedUnion("probe", [
   z.strictObject({ probe: z.literal(HEALTH_PROBE.wget), path: absolutePath }),
 ]);
 
+const limits = z
+  .strictObject({
+    memoryMb: z.int().min(32).max(16_384).optional(),
+    cpus: z.number().min(0.1).max(16).optional(),
+    processes: z.int().min(16).max(4096).optional(),
+  })
+  .refine((all) => Object.values(all).some((each) => each !== undefined), {
+    error: "sets no limit",
+  })
+  .meta({ minProperties: 1 })
+  .describe("The most a container may use, so it cannot slow down the others");
+
+const readOnly = z
+  .strictObject({ tmpMb: z.int().min(1).max(1024) })
+  .describe(
+    "Makes the container's files read-only, but for its volumes and /tmp, which is kept in memory and has this size. Less than limits.memoryMb, and no volume may be at /tmp",
+  );
+
 const containerFields = {
   image,
   command: command.optional().describe("Arguments for the image's entrypoint"),
@@ -111,6 +130,16 @@ const containerFields = {
     .array(z.strictObject({ name, path: absolutePath }))
     .max(10)
     .default([]),
+  limits: limits.optional(),
+  readOnly: readOnly.optional(),
+  stopSeconds: z
+    .int()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "How long a stop waits before the container is ended. 10 if left out",
+    ),
 };
 
 const keySet = z
@@ -352,6 +381,19 @@ export const manifestSchema = shape.superRefine((manifest, context) => {
     })),
   ];
   for (const { at, container } of containers) {
+    const hasOwnTmp = container.volumes.some(
+      ({ path }) => path === TEMPORARY_FOLDER,
+    );
+    if (container.readOnly && hasOwnTmp) {
+      refuse([...at, "volumes"], "/tmp is in memory with readOnly");
+    }
+    const memory = container.limits?.memoryMb ?? Number.POSITIVE_INFINITY;
+    if (container.readOnly && container.readOnly.tmpMb >= memory) {
+      refuse(
+        [...at, "readOnly", "tmpMb"],
+        "must be less than limits.memoryMb, which it counts towards",
+      );
+    }
     for (const [variableName, template] of Object.entries(container.env)) {
       for (const reference of referencesIn(template)) {
         if (known.has(reference)) continue;

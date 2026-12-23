@@ -9,7 +9,7 @@
     "sentence": "Photos and documents, kept in your own S3 bucket."
   },
   "kind": "data",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/pgbucket",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "pgbucket",
-    "version": "0.1.0-alpha.2"
+    "version": "0.1.0-alpha.3"
   },
   "postgres": {
     "minimumVersion": 18,
@@ -53,8 +53,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/pgbucket",
-      "tag": "0.1.0-alpha.2",
-      "digest": "sha256:f1c7bf0fc83de1d9a505e12b305f84e66ec53404ae2b79ef40becf7a40def8c1"
+      "tag": "0.1.0-alpha.3",
+      "digest": "sha256:4594a565583430aa4464bd551cf3d1c10b86c2487e42cf42a7a3799cabfa9a0b"
     },
     "port": {
       "container": 3951,

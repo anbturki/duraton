@@ -1,0 +1,92 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "fnporch",
+  "title": "fnporch",
+  "description": "Small HTTP and scheduled functions, deployed to your own server with one command",
+  "ability": {
+    "title": "Functions",
+    "sentence": "Runs your own small pieces of code when they are called, or on a schedule."
+  },
+  "kind": "compute",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/fnporch",
+    "docs": "https://github.com/anbturki/fnporch#readme"
+  },
+  "client": {
+    "package": "fnporch",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 14,
+    "database": "own",
+    "login": {
+      "actAs": []
+    }
+  },
+  "uses": ["JWT_SECRET", "ALLOWED_ORIGINS"],
+  "secrets": [
+    {
+      "name": "FNPORCH_ADMIN_KEY",
+      "description": "Deploys functions. Whoever has it can run code on this server"
+    },
+    {
+      "name": "FNPORCH_CALL_KEY",
+      "description": "Calls functions whose access is key, and does nothing else"
+    },
+    {
+      "name": "FNPORCH_ENCRYPTION_KEY",
+      "description": "Seals the functions' secrets. Keep a copy: without it they cannot be read again"
+    }
+  ],
+  "settings": [
+    {
+      "name": "FNPORCH_OUTBOUND_DENY",
+      "description": "addresses no function may call, split by commas, such as your server's public one: 203.0.113.7/32",
+      "default": ""
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/fnporch",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:37c2e2f8a65a483e5e0b9397bb8198e9492de31c474fd5767409699cef805671"
+    },
+    "port": {
+      "container": 3991,
+      "host": 3991
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "FUNCTIONS_DATABASE_URL": "postgres://fnporch:${FNPORCH_DB_PASSWORD}@postgres:5432/fnporch",
+      "FUNCTIONS_ADMIN_KEY": "${FNPORCH_ADMIN_KEY}",
+      "FUNCTIONS_CALL_KEY": "${FNPORCH_CALL_KEY}",
+      "FUNCTIONS_ENCRYPTION_KEY": "${FNPORCH_ENCRYPTION_KEY}",
+      "FUNCTIONS_JWT_SECRET": "${JWT_SECRET}",
+      "FUNCTIONS_CORS_ORIGINS": "${ALLOWED_ORIGINS}",
+      "FUNCTIONS_OUTBOUND_DENY": "0.0.0.0/8,${FNPORCH_OUTBOUND_DENY}"
+    },
+    "keySet": {
+      "omit": ["FUNCTIONS_JWT_SECRET"],
+      "env": {
+        "FUNCTIONS_JWKS_URL": "${KEY_SET_URL}",
+        "FUNCTIONS_JWKS_ALLOW_HTTP": "true",
+        "FUNCTIONS_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "FUNCTIONS_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
+      }
+    },
+    "limits": {
+      "memoryMb": 2048,
+      "cpus": 2,
+      "processes": 512
+    },
+    "readOnly": {
+      "tmpMb": 128
+    }
+  }
+}

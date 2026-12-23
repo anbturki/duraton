@@ -11,6 +11,8 @@
 | `DURARUN_API_KEY`       | Your servers and workers only. durarun has a key format of its own                                      |
 | `ASKSEAL_ADMIN_KEY`     | You, to manage secrets. It opens every one, so it is not the shared key. Programs get keys of their own |
 | `MODELWICKET_ADMIN_KEY` | You, to manage providers and limits. Programs get keys of their own                                     |
+| `FNPORCH_ADMIN_KEY`     | You, to deploy functions. Whoever has it can run code on your server                                    |
+| `FNPORCH_CALL_KEY`      | Your servers only, to call functions                                                                    |
 | `ROWSIGNIN_ADMIN_KEY`   | Your servers only, to manage users                                                                      |
 | `JWT_SECRET`            | Nobody. Your server signs users' tokens with it. Not used with rowsignin                                |
 
@@ -26,11 +28,11 @@ Your own sign-in makes it: a JSON Web Token signed with `JWT_SECRET` (HS256).
 | `exp`  | When it ends    |
 | `role` | `authenticated` |
 
-pgchannel, pgbucket, rowseek, rowdoor and rowhook accept the same token. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
+pgchannel, pgbucket, rowseek, rowdoor and rowhook accept the same token, and so does fnporch for functions deployed with `--access user`. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
 
 ### Or let rowsignin sign people in
 
-Add rowsignin, and there is no sign-in to write and no key to copy. The five modules then check its tokens against its public keys, and no longer take tokens signed with `JWT_SECRET`. The plan shows each file that changes. Remove rowsignin, and they go back to `JWT_SECRET`.
+Add rowsignin, and there is no sign-in to write and no key to copy. The six modules then check its tokens against its public keys, and no longer take tokens signed with `JWT_SECRET`. The plan shows each file that changes. Remove rowsignin, and they go back to `JWT_SECRET`.
 
 | Before                          | With rowsignin                                                      |
 | ------------------------------- | ------------------------------------------------------------------- |
@@ -82,9 +84,24 @@ With rowhook, any signed-in user may add endpoints, for events sent to their own
 
 [schema.sql](../examples/notes/schema.sql) and [server.ts](../examples/notes/server.ts) show four of them.
 
-pgbucket, durarun, modelwicket and askseal keep their data in databases of their own, on the same Postgres.
+pgbucket, durarun, modelwicket, askseal and fnporch keep their data in databases of their own, on the same Postgres.
 
 When you run SQL as `postgres`, begin with `set search_path = pg_catalog, pg_temp;` and write `public.` before your own tables. Without it, a function made by `app` could run as the superuser.
+
+### Functions
+
+fnporch runs code you trust, not code from strangers. Deploy with its own command, from the project's folder:
+
+```sh
+FUNCTIONS_URL=http://127.0.0.1:3991 FUNCTIONS_ADMIN_KEY=$(grep ^FNPORCH_ADMIN_KEY= .env | cut -d= -f2-) npx fnporch@next deploy hello.ts
+```
+
+- **A function cannot call the other modules or Postgres.** Private addresses are closed to it. Online, your server's own public address is not private: put it in `FNPORCH_OUTBOUND_DENY`.
+- **Without rowsignin, fnporch holds `JWT_SECRET`**, which signs tokens for any user. Code that breaks out of its process could read it. With rowsignin, fnporch reads public keys only.
+- **Cookies of 127.0.0.1 reach every port**, so on your machine a function sees them too.
+- **All functions together** may use 2 GB of memory and 2 CPUs.
+
+[More](https://github.com/anbturki/fnporch#readme).
 
 ## Change something
 
@@ -107,7 +124,7 @@ Browsers may call from the origins in `ALLOWED_ORIGINS`. pgbucket keeps its own 
 
 ## Update a module
 
-Run `add` again with a newer release of the tool. It shows what changes and asks.
+Run `add` again with a newer release of the tool, and name each module to update. It shows what changes and asks. The project's own files in `modules/core` come along, but not with `add gateway` alone.
 
 ## Remove a module
 
@@ -127,7 +144,7 @@ Run `add` again with a newer release of the tool. It shows what changes and asks
 | `/webhooks/v1`  | rowhook                           |
 | `/auth`         | rowsignin                         |
 
-modelwicket and askseal have no path here: your programs call them at their own ports, and the page of askseal needs an address of its own.
+modelwicket and askseal have no path here: your programs call them at their own ports, and the page of askseal needs an address of its own. fnporch has none either: a page that a function serves could read what the browser keeps for the address people sign in at. Online, give it a host name of its own.
 
 The gateway is the one part that sits between your app and a module. Leave it out and each module answers at its own port.
 
@@ -138,8 +155,9 @@ Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC
 What the tool writes is for your machine or one server.
 
 - Every port is bound to 127.0.0.1. Put a proxy with TLS in front, and set the public URLs in `.env`.
-- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook, modelwicket and rowsignin sealed cannot be read again without the keys in `.env`.
+- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook, modelwicket, fnporch and rowsignin sealed cannot be read again without the keys in `.env`.
 - To use a bucket at a cloud provider, set the `STORAGE_S3_*` values in `compose.override.yaml`.
+- With fnporch, put the server's public address in `FNPORCH_OUTBOUND_DENY`, such as `203.0.113.7/32`, and give functions a host name of their own.
 - pgchannel runs as one server for each database.
 - rowsignin counts tries by the caller's address. Behind your own proxy, everyone has the proxy's address and shares one limit. Send `/auth` straight to rowsignin's port, and add the address it sees your proxy at to `ROWSIGNIN_TRUSTED_PROXIES`.
 - When a signing key of rowsignin leaks and you revoke it, the other modules may accept it for some minutes more. Restart them to end that at once.

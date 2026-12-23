@@ -46,6 +46,27 @@
       "manifest": "modules/durarun.json"
     },
     {
+      "name": "fnporch",
+      "title": "fnporch",
+      "description": "Small HTTP and scheduled functions, deployed to your own server with one command",
+      "ability": {
+        "title": "Functions",
+        "sentence": "Runs your own small pieces of code when they are called, or on a schedule."
+      },
+      "kind": "compute",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/fnporch",
+        "docs": "https://github.com/anbturki/fnporch#readme"
+      },
+      "client": {
+        "package": "fnporch",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/fnporch.json"
+    },
+    {
       "name": "modelwicket",
       "title": "modelwicket",
       "description": "One endpoint for Anthropic and OpenAI-compatible models, with its own keys, spending limits and usage records",
@@ -54,7 +75,7 @@
         "sentence": "One address for AI models, with a spending limit for each key."
       },
       "kind": "network",
-      "version": "0.1.0-alpha.1",
+      "version": "0.1.0-alpha.2",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/modelwicket",
@@ -62,7 +83,7 @@
       },
       "client": {
         "package": "modelwicket",
-        "version": "0.1.0-alpha.1"
+        "version": "0.1.0-alpha.2"
       },
       "manifest": "modules/modelwicket.json"
     },
@@ -75,7 +96,7 @@
         "sentence": "Photos and documents, kept in your own S3 bucket."
       },
       "kind": "data",
-      "version": "0.1.0-alpha.2",
+      "version": "0.1.0-alpha.3",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/pgbucket",
@@ -83,7 +104,7 @@
       },
       "client": {
         "package": "pgbucket",
-        "version": "0.1.0-alpha.2"
+        "version": "0.1.0-alpha.3"
       },
       "manifest": "modules/pgbucket.json"
     },
@@ -159,7 +180,7 @@
         "sentence": "Finds your data as people type."
       },
       "kind": "data",
-      "version": "0.1.0-alpha.2",
+      "version": "0.1.0-alpha.3",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/rowseek",
@@ -167,7 +188,7 @@
       },
       "client": {
         "package": "rowseek",
-        "version": "0.1.0-alpha.2"
+        "version": "0.1.0-alpha.3"
       },
       "manifest": "modules/rowseek.json"
     },
@@ -180,7 +201,7 @@
         "sentence": "Lets people make an account and sign in to your app."
       },
       "kind": "access",
-      "version": "0.1.0-alpha.2",
+      "version": "0.1.0-alpha.3",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/rowsignin",
@@ -188,7 +209,7 @@
       },
       "client": {
         "package": "rowsignin",
-        "version": "0.1.0-alpha.2"
+        "version": "0.1.0-alpha.3"
       },
       "manifest": "modules/rowsignin.json"
     }

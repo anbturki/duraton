@@ -9,7 +9,7 @@
     "sentence": "One address for AI models, with a spending limit for each key."
   },
   "kind": "network",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/modelwicket",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "modelwicket",
-    "version": "0.1.0-alpha.1"
+    "version": "0.1.0-alpha.2"
   },
   "postgres": {
     "minimumVersion": 14,
@@ -47,8 +47,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/modelwicket",
-      "tag": "0.1.0-alpha.1",
-      "digest": "sha256:44ef30e97c69ba3c63e5c266ef445551e8c5cffdea35eab7b19792a3b4215f40"
+      "tag": "0.1.0-alpha.2",
+      "digest": "sha256:129de716759c197fb6f3cdebf9af10fc958d8b44eddf639ae6f9b01168d764c1"
     },
     "port": {
       "container": 3880,

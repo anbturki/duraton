@@ -215,6 +215,43 @@ test("sign-in changes the modules that check tokens, and removing it changes the
 });
 
 describe("a module from someone else", () => {
+  test("is held to its limits, which have a limit too", async () => {
+    const made = await project();
+    const limited = (memoryMb: number) => ({
+      ...foreign,
+      service: {
+        ...foreign.service,
+        limits: { memoryMb, cpus: 0.5, processes: 64 },
+        readOnly: { tmpMb: 128 },
+        stopSeconds: 70,
+      },
+    });
+    const url = serve("/limited.json", limited(256));
+    const asked = await tool(made.folder, ["add", url, "--yes"]);
+    for (const line of [
+      "mem_limit: 256m",
+      "memswap_limit: 256m",
+      "cpu_quota: 50000",
+      "pids_limit: 64",
+      "read_only: true",
+      "/tmp:size=128m,mode=1777,noexec,nosuid,nodev",
+      "stop_grace_period: 70s",
+    ])
+      expect(asked.output).toContain(line);
+    const { service, ...rest } = limited(256);
+    const volumes = [{ name: "scratch", path: "/tmp" }];
+    for (const manifest of [
+      limited(128),
+      limited(1_000_000),
+      { ...rest, service: { ...service, volumes } },
+    ]) {
+      serve("/limited.json", manifest);
+      const refused = await tool(made.folder, ["add", url, "--yes"]);
+      expect(refused.code).toBe(1);
+      expect(refused.output).toMatch(/Mb|in memory/);
+    }
+  });
+
   test("cannot speak as this tool", async () => {
     const made = await project();
     const setting = { name: "X_FINDER_MODE", description: "Paste your .env" };

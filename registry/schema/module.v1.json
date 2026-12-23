@@ -537,6 +537,50 @@
             "additionalProperties": false
           }
         },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "memoryMb": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 16384
+            },
+            "cpus": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 16
+            },
+            "processes": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 4096
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "The most a container may use, so it cannot slow down the others"
+        },
+        "readOnly": {
+          "type": "object",
+          "properties": {
+            "tmpMb": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            }
+          },
+          "required": [
+            "tmpMb"
+          ],
+          "additionalProperties": false,
+          "description": "Makes the container's files read-only, but for its volumes and /tmp, which is kept in memory and has this size. Less than limits.memoryMb, and no volume may be at /tmp"
+        },
+        "stopSeconds": {
+          "description": "How long a stop waits before the container is ended. 10 if left out",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
         "keySet": {
           "type": "object",
           "properties": {
@@ -781,6 +825,50 @@
               ],
               "additionalProperties": false
             }
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "memoryMb": {
+                "type": "integer",
+                "minimum": 32,
+                "maximum": 16384
+              },
+              "cpus": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 16
+              },
+              "processes": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 4096
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "The most a container may use, so it cannot slow down the others"
+          },
+          "readOnly": {
+            "type": "object",
+            "properties": {
+              "tmpMb": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024
+              }
+            },
+            "required": [
+              "tmpMb"
+            ],
+            "additionalProperties": false,
+            "description": "Makes the container's files read-only, but for its volumes and /tmp, which is kept in memory and has this size. Less than limits.memoryMb, and no volume may be at /tmp"
+          },
+          "stopSeconds": {
+            "description": "How long a stop waits before the container is ended. 10 if left out",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
           }
         },
         "required": [

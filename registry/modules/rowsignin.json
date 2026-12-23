@@ -9,7 +9,7 @@
     "sentence": "Lets people make an account and sign in to your app."
   },
   "kind": "access",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/rowsignin",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "rowsignin",
-    "version": "0.1.0-alpha.2"
+    "version": "0.1.0-alpha.3"
   },
   "postgres": {
     "minimumVersion": 18,
@@ -88,8 +88,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/rowsignin",
-      "tag": "0.1.0-alpha.2",
-      "digest": "sha256:eb27c1fcfa13b2b98aa04e54065b240199bb7fdf768e8b54d5c83fd19c87e2b6"
+      "tag": "0.1.0-alpha.3",
+      "digest": "sha256:e02c4f0edd0634c318735e17d5098e004414de6a5cbb9ae658c0b80be50740ba"
     },
     "port": {
       "container": 3840,
