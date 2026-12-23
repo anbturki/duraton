@@ -1,0 +1,102 @@
+# Duraton
+
+Duraton is a family of open source backend modules. Use one alone, or build a backend from several. One command adds a module to your project as Docker Compose files that you own.
+
+- **Start with one piece.** Realtime, storage, search or workflows, each complete by itself.
+- **Add more later.** They share one Postgres, one set of keys and one user token.
+- **Nothing in between.** The tool only writes files. It is not running when your app is, so it adds no delay, and a module you did not add costs nothing.
+
+**Status: alpha.** Anything may change between versions.
+
+This project is provided as is. There is no promised support, response time or roadmap.
+
+## Modules
+
+| Module                                             | What it does                              | Address                 |
+| -------------------------------------------------- | ----------------------------------------- | ----------------------- |
+| [durarun](https://github.com/anbturki/durarun)     | Durable workflows                         | `http://127.0.0.1:3835` |
+| [pgchannel](https://github.com/anbturki/pgchannel) | Realtime: channels, presence, row changes | `http://127.0.0.1:3832` |
+| [pgbucket](https://github.com/anbturki/pgbucket)   | File storage on an S3-compatible bucket   | `http://127.0.0.1:3833` |
+| [rowseek](https://github.com/anbturki/rowseek)     | Search over your own tables               | `http://127.0.0.1:3834` |
+
+## Quickstart
+
+You need Node.js 22.13 or later and a current Docker with Compose. Tests run on Compose 5.8.
+
+Make a project. It holds Postgres and nothing else.
+
+```sh
+npx @duraton/cli@next init my-backend && cd my-backend
+```
+
+Add a module: `durarun`, `pgchannel`, `pgbucket` or `rowseek`. It lists what it will write, then asks.
+
+```sh
+npx @duraton/cli@next add pgchannel
+```
+
+Start it.
+
+```sh
+docker compose up -d --wait
+```
+
+Or add all four, with a gateway that gives them one address:
+
+```sh
+npx @duraton/cli@next add durarun pgchannel pgbucket rowseek gateway
+docker compose up -d --wait
+```
+
+The [example app](examples/notes/README.md) uses all four: a signed-in user adds a note, sees it arrive live, uploads a file, finds the note by search and starts a workflow.
+
+`docker compose down -v` removes everything, your data too.
+
+## Commands
+
+| Command              | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `init [folder]`      | Starts a project                                               |
+| `add <module...>`    | Adds modules, or brings them to the version this release knows |
+| `add gateway`        | Adds one address for every module                              |
+| `list`               | Shows the modules and which you have                           |
+| `remove <module...>` | Removes modules and keeps their data                           |
+
+Every command is safe to repeat. A file you changed is never replaced without showing you the difference and asking.
+
+## What you get
+
+```
+my-backend/
+  compose.yaml          the list of modules
+  .env                  keys and passwords, made for you
+  modules.json          what was added, and from where
+  modules/
+    core/               Postgres
+    pgchannel/          one folder for each module
+```
+
+Plain Compose files: read them, change them, commit them, all but `.env`. Stop using this tool at any time and the project still works.
+
+## More
+
+- [Your project](docs/project.md): keys, tokens, tables, settings, production
+- [Your own registry](docs/registry.md): publish modules of your own
+- [Manifest](docs/manifest.md): every field of a module's description
+- [Security](SECURITY.md) and [contributing](CONTRIBUTING.md)
+
+## Development
+
+You need [Bun](https://bun.sh) and Docker.
+
+```sh
+bun install
+bun run lint
+bun run typecheck
+bun run test:command   # no containers
+bun run test           # every module alone, then all four with the example
+```
+
+## License
+
+[Apache-2.0](LICENSE). Each module has its own licence.

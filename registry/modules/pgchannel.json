@@ -1,0 +1,62 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "pgchannel",
+  "title": "pgchannel",
+  "description": "Realtime for Postgres: channels, broadcast, presence and row changes, under your own row level security",
+  "kind": "data",
+  "version": "0.1.0-alpha.2",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/pgchannel",
+    "docs": "https://github.com/anbturki/pgchannel#readme"
+  },
+  "client": { "package": "pgchannel", "version": "0.1.0-alpha.2" },
+  "postgres": {
+    "minimumVersion": 16,
+    "database": "app",
+    "logicalReplication": true
+  },
+  "uses": ["PUBLISHABLE_KEY", "SECRET_KEY", "JWT_SECRET", "ALLOWED_ORIGINS"],
+  "secrets": [
+    {
+      "name": "PGCHANNEL_LOGIN_PASSWORD",
+      "description": "The database login that checks policies"
+    },
+    {
+      "name": "PGCHANNEL_FEED_PASSWORD",
+      "description": "The database login that reads row changes"
+    }
+  ],
+  "settings": [
+    {
+      "name": "PGCHANNEL_PUBLIC_CHANNELS",
+      "description": "true lets anyone with a key join and send on channels that are not private",
+      "default": "false"
+    }
+  ],
+  "setup": {
+    "command": ["setup"],
+    "env": ["PGCHANNEL_DATABASE_URL", "PGCHANNEL_REPLICATION_URL"],
+    "adminUrlVariable": "PGCHANNEL_ADMIN_URL"
+  },
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/pgchannel",
+      "tag": "0.1.0-alpha.2",
+      "digest": "sha256:c1f7fa6af0c75a2abb41e2cbc088fedb4db2308acbdff7f3111bc8f8bb4b08e1"
+    },
+    "port": { "container": 8080, "host": 3832 },
+    "health": { "probe": "image", "path": "/readyz" },
+    "env": {
+      "PGCHANNEL_DATABASE_URL": "postgres://pgchannel_login:${PGCHANNEL_LOGIN_PASSWORD}@postgres:5432/app?sslmode=disable&options=-csearch_path%3Dpg_catalog%2Cpublic%2Cpg_temp",
+      "PGCHANNEL_REPLICATION_URL": "postgres://pgchannel_feed:${PGCHANNEL_FEED_PASSWORD}@postgres:5432/app?sslmode=disable&options=-csearch_path%3Dpg_catalog%2Cpublic%2Cpg_temp",
+      "PGCHANNEL_PUBLISHABLE_KEYS": "${PUBLISHABLE_KEY}",
+      "PGCHANNEL_SECRET_KEYS": "${SECRET_KEY}",
+      "PGCHANNEL_JWT_SECRET": "${JWT_SECRET}",
+      "PGCHANNEL_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
+      "PGCHANNEL_ALLOW_PUBLIC_CHANNELS": "${PGCHANNEL_PUBLIC_CHANNELS}"
+    }
+  },
+  "routes": [{ "path": "/realtime/v1" }]
+}

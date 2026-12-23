@@ -1,0 +1,360 @@
+import { z } from "zod";
+import {
+  DATABASE_EXTENSIONS,
+  DATABASE_PLACE,
+  DATABASE_ROLES,
+  HEALTH_PROBE,
+  MODULE_KINDS,
+  RESERVED_NAMES,
+  SCHEMA_VERSION,
+  SHARED_VALUES,
+} from "./constants.ts";
+
+const REFERENCE = /\$\{([A-Z][A-Z0-9_]*)\}/g;
+
+const described = (schema: z.ZodString, text: string) => schema.describe(text);
+
+/** Visible letters only: a control or direction character could hide part of what is shown before a yes. */
+const text = (maximum: number) =>
+  z
+    .string()
+    .min(1)
+    .max(maximum)
+    .regex(/^[^\p{C}\p{Zl}\p{Zp}]+$/u);
+const name = z
+  .string()
+  .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/)
+  .max(30);
+export const version = z
+  .string()
+  .regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/)
+  .max(64);
+const link = z
+  .string()
+  .regex(/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9_.~/#-]*)?$/)
+  .max(300);
+const variable = z
+  .string()
+  .regex(/^[A-Z][A-Z0-9_]*$/)
+  .max(64);
+const port = z.int().min(1).max(65_535);
+/** Absolute, with no empty, `.` or `..` part. */
+const absolutePath = z
+  .string()
+  .regex(/^(\/(?!\.{1,2}(\/|$))[A-Za-z0-9_.-]+)+$/)
+  .max(200);
+/** Lower case only: the gateway matches paths without regard to case. */
+const routePath = z
+  .string()
+  .regex(/^(\/(?!\.{1,2}(\/|$))[a-z0-9_.-]+)+$/)
+  .max(200);
+const argument = z
+  .string()
+  .regex(/^[A-Za-z0-9_./:=@,+-]+$/)
+  .max(200);
+/** Printable ASCII. `$` only as `${NAME}`; no quote or backtick. */
+const value = z
+  .string()
+  .regex(/^([ !#%&()*+,\-./0-9:;<=>?@A-Z[\]^_a-z{|}~]|\$\{[A-Z][A-Z0-9_]*\})*$/)
+  .max(500);
+const MAX_VARIABLES = 60;
+const environment = z
+  .record(variable, value)
+  .refine((all) => Object.keys(all).length <= MAX_VARIABLES, {
+    error: `has more than ${MAX_VARIABLES} names`,
+  });
+
+const image = z.strictObject({
+  repository: described(
+    z
+      .string()
+      .regex(/^[a-z0-9.-]+\.[a-z]+(\/[a-z0-9]+([._-]+[a-z0-9]+)*)+$/)
+      .max(200),
+    "With its registry, such as ghcr.io/owner/name",
+  ),
+  tag: z
+    .string()
+    .regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/)
+    .max(128),
+  digest: described(
+    z.string().regex(/^sha256:[0-9a-f]{64}$/),
+    "The digest the tag had when the manifest was written; this is what runs",
+  ),
+});
+
+const command = z.array(argument).min(1).max(20);
+
+const health = z.discriminatedUnion("probe", [
+  z.strictObject({ probe: z.literal(HEALTH_PROBE.image), path: absolutePath }),
+  z.strictObject({
+    probe: z.literal(HEALTH_PROBE.command),
+    path: absolutePath,
+    command,
+  }),
+  z.strictObject({ probe: z.literal(HEALTH_PROBE.bun), path: absolutePath }),
+  z.strictObject({ probe: z.literal(HEALTH_PROBE.wget), path: absolutePath }),
+]);
+
+const containerFields = {
+  image,
+  command: command.optional().describe("Arguments for the image's entrypoint"),
+  port: z
+    .strictObject({ container: port, host: port })
+    .describe("host is the default on 127.0.0.1"),
+  health,
+  env: environment.describe(
+    `A value may hold \${NAME}, where NAME is in uses or is the module's own`,
+  ),
+  volumes: z
+    .array(z.strictObject({ name, path: absolutePath }))
+    .max(10)
+    .default([]),
+};
+
+const service = z.strictObject(containerFields);
+const companion = z.strictObject({ name, ...containerFields });
+
+const postgres = z.strictObject({
+  minimumVersion: z.int().min(14).max(99),
+  database: z
+    .enum(DATABASE_PLACE)
+    .describe("app: the project's database. own: one named after the module"),
+  login: z
+    .strictObject({
+      schema: z
+        .string()
+        .regex(/^[a-z_][a-z0-9_]*$/)
+        .max(63)
+        .optional()
+        .describe("A schema made for this login in the app database"),
+      actAs: z.array(z.enum(DATABASE_ROLES)).max(DATABASE_ROLES.length),
+    })
+    .optional()
+    .describe(
+      "Makes a login named after the module; its password is <NAME>_DB_PASSWORD",
+    ),
+  extensions: z.array(z.enum(DATABASE_EXTENSIONS)).default([]),
+  logicalReplication: z.boolean().default(false),
+});
+
+const setup = z.strictObject({
+  command,
+  env: z.array(variable).describe("Names from service.env the step is given"),
+  adminUrlVariable: variable
+    .optional()
+    .describe(
+      "Gives the step a superuser URL of the app database in this variable",
+    ),
+});
+
+const secret = z.strictObject({
+  name: variable,
+  description: text(200),
+  prefix: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]*$/)
+    .max(20)
+    .default(""),
+  bytes: z
+    .int()
+    .min(10)
+    .max(64)
+    .default(32)
+    .describe("Random bytes, written as hex"),
+});
+
+const setting = z.strictObject({
+  name: variable,
+  description: text(200),
+  default: z
+    .string()
+    .regex(/^[A-Za-z0-9_./:=@,+*-]*$/)
+    .max(200),
+});
+
+const route = z.strictObject({
+  path: routePath,
+  stripPrefix: z.boolean().default(false),
+});
+
+const shape = z.strictObject({
+  $schema: z.string().max(300).optional(),
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  name,
+  title: text(60),
+  description: text(200),
+  kind: z.enum(MODULE_KINDS),
+  version,
+  license: z
+    .string()
+    .regex(/^[A-Za-z0-9.+-]+( (OR|AND|WITH) [A-Za-z0-9.+-]+)*$/)
+    .max(100),
+  links: z.strictObject({ repository: link, docs: link }),
+  client: z
+    .strictObject({
+      package: z
+        .string()
+        .regex(/^(@[a-z0-9-]+\/)?[a-z0-9][a-z0-9._-]*$/)
+        .max(100),
+      version,
+    })
+    .optional(),
+  postgres: postgres.optional(),
+  uses: z.array(z.enum(SHARED_VALUES)).max(SHARED_VALUES.length).default([]),
+  secrets: z.array(secret).max(20).default([]),
+  settings: z.array(setting).max(50).default([]),
+  setup: setup.optional(),
+  service,
+  companions: z.array(companion).max(5).default([]),
+  routes: z.array(route).max(10).default([]),
+});
+
+export type Manifest = z.infer<typeof shape>;
+export type Container = Manifest["service"];
+export type Health = Container["health"];
+
+export function variablePrefixOf(moduleName: string): string {
+  return `${moduleName.toUpperCase().replaceAll("-", "_")}_`;
+}
+
+export const passwordVariableOf = (moduleName: string) =>
+  `${variablePrefixOf(moduleName)}DB_PASSWORD`;
+
+export const portVariableOf = (moduleName: string, companionName?: string) => {
+  const owner = companionName ? `${moduleName}-${companionName}` : moduleName;
+  return `${variablePrefixOf(owner)}PORT`;
+};
+
+export function referencesIn(template: string): string[] {
+  return [...template.matchAll(REFERENCE)].flatMap(([, found]) => found ?? []);
+}
+
+export function replaceReferences(
+  template: string,
+  replace: (variableName: string) => string,
+): string {
+  return template.replace(REFERENCE, (_, found: string) => replace(found));
+}
+
+export const portVariablesOf = ({ name: owner, companions }: Manifest) => [
+  portVariableOf(owner),
+  ...companions.map((each) => portVariableOf(owner, each.name)),
+];
+
+/** Every name the module puts in `.env`, in the order it is written. */
+export function ownVariablesOf(manifest: Manifest): string[] {
+  const password = manifest.postgres?.login
+    ? [passwordVariableOf(manifest.name)]
+    : [];
+  return [
+    ...portVariablesOf(manifest),
+    ...password,
+    ...manifest.secrets.map((each) => each.name),
+    ...manifest.settings.map((each) => each.name),
+  ];
+}
+
+const duplicatesIn = (values: readonly string[]) =>
+  values.filter((each, at) => values.indexOf(each) !== at);
+
+export const manifestSchema = shape.superRefine((manifest, context) => {
+  const refuse = (path: PropertyKey[], message: string) =>
+    context.addIssue({ code: "custom", path, message });
+
+  if (RESERVED_NAMES.includes(manifest.name)) {
+    refuse(["name"], "is reserved");
+  }
+  const prefix = variablePrefixOf(manifest.name);
+  for (const list of ["secrets", "settings"] as const) {
+    for (const [at, each] of manifest[list].entries()) {
+      if (!each.name.startsWith(prefix)) {
+        refuse([list, at, "name"], `must start with ${prefix}`);
+      }
+    }
+  }
+  const own = ownVariablesOf(manifest);
+  for (const repeated of duplicatesIn(own)) {
+    refuse(["settings"], `${repeated} is named twice`);
+  }
+  const ownDatabase = manifest.postgres?.database === DATABASE_PLACE.own;
+  if (ownDatabase && !manifest.postgres?.login) {
+    refuse(["postgres", "login"], "is needed for a database of its own");
+  }
+  if (ownDatabase && manifest.postgres?.login?.schema) {
+    refuse(["postgres", "login", "schema"], "is for the app database only");
+  }
+  if (manifest.setup?.adminUrlVariable && !manifest.postgres) {
+    refuse(["setup", "adminUrlVariable"], "needs `postgres`");
+  }
+
+  const known = new Set<string>([...own, ...manifest.uses]);
+  const containers = [
+    { at: ["service"], container: manifest.service },
+    ...manifest.companions.map((container, index) => ({
+      at: ["companions", index],
+      container,
+    })),
+  ];
+  for (const { at, container } of containers) {
+    for (const [variableName, template] of Object.entries(container.env)) {
+      for (const reference of referencesIn(template)) {
+        if (known.has(reference)) continue;
+        refuse(
+          [...at, "env", variableName],
+          `names \${${reference}}, which the manifest does not declare`,
+        );
+      }
+    }
+  }
+  for (const variableName of manifest.setup?.env ?? []) {
+    if (manifest.service.env[variableName] === undefined) {
+      refuse(["setup", "env"], `${variableName} is not in service.env`);
+    }
+  }
+  const services = manifest.companions.map((each) => each.name);
+  for (const taken of ["setup", "database"]) {
+    if (services.includes(taken))
+      refuse(["companions"], `${taken} is reserved`);
+  }
+  for (const repeated of duplicatesIn(services)) {
+    refuse(["companions"], `${repeated} is named twice`);
+  }
+  const volumes = containers.flatMap(({ container }) =>
+    container.volumes.map((each) => each.name),
+  );
+  for (const repeated of duplicatesIn(volumes)) {
+    refuse(["service", "volumes"], `${repeated} is named twice`);
+  }
+});
+
+export const indexSchema = z.strictObject({
+  $schema: z.string().max(300).optional(),
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  name: text(60),
+  modules: z
+    .array(
+      z.strictObject({
+        name,
+        title: text(60),
+        description: text(200),
+        kind: z.enum(MODULE_KINDS),
+        version,
+        license: z.string().max(100),
+        links: z.strictObject({ repository: link, docs: link }),
+        client: shape.shape.client,
+        manifest: z
+          .string()
+          .regex(/^modules\/[a-z][a-z0-9-]*\.json$/)
+          .describe("Beside the index"),
+      }),
+    )
+    .max(500),
+});
+export type RegistryIndex = z.infer<typeof indexSchema>;
+
+export function problemsOf(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => `${issue.path.join(".") || "(top)"}: ${issue.message}`)
+    .map((line) => `  ${line.replace(/\p{C}/gu, "?")}`)
+    .join("\n");
+}

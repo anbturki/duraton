@@ -1,0 +1,52 @@
+{
+  "name": "@duraton/cli",
+  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.5.0",
+    "typescript": "5.9.3"
+  },
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "description": "Adds separate backend modules to one Docker Compose project",
+  "dependencies": {
+    "@inquirer/confirm": "6.4.2",
+    "commander": "15.1.0",
+    "diff": "9.0.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "build": "bun scripts/build.ts",
+    "registry": "bun scripts/registry.ts",
+    "test": "bun run build && bun test --timeout 900000",
+    "test:command": "bun run build && bun test test/command.test.ts --timeout 120000",
+    "version:bump": "npm version --no-git-tag-version --preid alpha",
+    "prepack": "bun run registry --check && bun run build"
+  },
+  "bin": {
+    "duraton": "dist/cli.js"
+  },
+  "engines": {
+    "node": "^22.13.0 || >=23.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anbturki/duraton.git"
+  },
+  "homepage": "https://github.com/anbturki/duraton#readme",
+  "bugs": {
+    "url": "https://github.com/anbturki/duraton/issues"
+  },
+  "files": [
+    "dist",
+    "registry",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

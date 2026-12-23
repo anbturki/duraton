@@ -1,0 +1,256 @@
+import {
+  ADMIN_SEARCH_PATH,
+  DATABASE_PLACE,
+  DATABASE_ROLES,
+  HEALTH_PROBE,
+} from "./constants.ts";
+import {
+  type Container,
+  type Health,
+  type Manifest,
+  passwordVariableOf,
+  portVariableOf,
+  replaceReferences,
+} from "./manifest.ts";
+import {
+  DATABASE_READY,
+  HARDENING,
+  HEADER,
+  required,
+  sqlStep,
+  yamlFile,
+} from "./render-core.ts";
+import type { InstalledRoute } from "./state.ts";
+
+const COMPLETED = { condition: "service_completed_successfully" };
+const HEALTHY = { condition: "service_healthy" };
+const LOGIN_COMMENT = "module login";
+
+export const loginOf = (moduleName: string) => moduleName.replaceAll("-", "_");
+
+const imageOf = ({ repository, tag, digest }: Container["image"]) =>
+  `${repository}:${tag}@${digest}`;
+
+/** Module names hold no underscore, so no two modules can make the same volume name. */
+const volumeNameOf = (moduleName: string, volume: string) =>
+  `${moduleName}_${volume}`;
+
+const serviceNameOf = (moduleName: string, part: string) =>
+  `${moduleName}-${part}`;
+
+function healthcheckOf(health: Health, port: number) {
+  const url = `http://127.0.0.1:${port}${health.path}`;
+  const timing = { interval: "3s", timeout: "5s", retries: 40 };
+  switch (health.probe) {
+    case HEALTH_PROBE.image:
+      return undefined;
+    case HEALTH_PROBE.command:
+      return { test: ["CMD", ...health.command], ...timing };
+    case HEALTH_PROBE.bun: {
+      const script = `const { ok } = await fetch('${url}'); process.exit(ok ? 0 : 1)`;
+      return { test: ["CMD", "bun", "-e", script], ...timing };
+    }
+    case HEALTH_PROBE.wget:
+      return { test: ["CMD", "wget", "-q", "--spider", url], ...timing };
+  }
+}
+
+/** A setting may be left empty; a key, a password or a secret may not. */
+function environmentOf(manifest: Manifest, env: Container["env"]) {
+  const defaults = new Map(
+    manifest.settings.map((each) => [each.name, each.default]),
+  );
+  const referenceTo = (name: string) => {
+    if (name === "ALLOWED_ORIGINS") return `\${${name}-}`;
+    const fallback = defaults.get(name);
+    return fallback === undefined ? required(name) : `\${${name}-${fallback}}`;
+  };
+  return Object.fromEntries(
+    Object.entries(env).map(([name, template]) => [
+      name,
+      replaceReferences(template, referenceTo),
+    ]),
+  );
+}
+
+function containerOf(
+  manifest: Manifest,
+  container: Container,
+  portVariable: string,
+) {
+  const { port } = container;
+  return {
+    image: imageOf(container.image),
+    command: container.command,
+    environment: environmentOf(manifest, container.env),
+    ports: [`127.0.0.1:\${${portVariable}:-${port.host}}:${port.container}`],
+    volumes: container.volumes.length
+      ? container.volumes.map(
+          ({ name, path }) => `${volumeNameOf(manifest.name, name)}:${path}`,
+        )
+      : undefined,
+    healthcheck: healthcheckOf(container.health, port.container),
+    restart: "unless-stopped",
+    ...HARDENING,
+  };
+}
+
+function setupStepOf(manifest: Manifest, dependsOn: object) {
+  const { setup, service } = manifest;
+  if (setup === undefined) return undefined;
+  const all = environmentOf(manifest, service.env);
+  const environment = Object.fromEntries(
+    Object.entries(all).filter(([name]) => setup.env.includes(name)),
+  );
+  if (setup.adminUrlVariable) {
+    const password = required("POSTGRES_PASSWORD");
+    const options = encodeURIComponent(`-csearch_path=${ADMIN_SEARCH_PATH}`);
+    environment[setup.adminUrlVariable] =
+      `postgres://postgres:${password}@postgres:5432/app?sslmode=disable&options=${options}`;
+  }
+  return {
+    image: imageOf(service.image),
+    command: setup.command,
+    environment,
+    healthcheck: { disable: true },
+    depends_on: dependsOn,
+    ...HARDENING,
+  };
+}
+
+/** The names in here passed the manifest's checks: lower-case letters, digits and underscores. */
+function databaseSqlOf(manifest: Manifest): string | null {
+  const { postgres } = manifest;
+  if (!postgres?.login) return null;
+  const login = loginOf(manifest.name);
+  const isOwn = postgres.database === DATABASE_PLACE.own;
+  const lines = [
+    `-- ${HEADER}`,
+    `\\getenv password ${passwordVariableOf(manifest.name)}`,
+    "",
+    "-- Steps of several modules may run at once; this one waits for its turn.",
+    "select pg_advisory_lock(hashtextextended('module databases', 0));",
+    "",
+    "do $$",
+    "begin",
+    `  if not exists (select from pg_roles where rolname = '${login}') then`,
+    `    create role ${login} login noinherit;`,
+    `    comment on role ${login} is '${LOGIN_COMMENT}';`,
+    "  end if;",
+    `  if (select shobj_description(oid, 'pg_authid') from pg_roles where rolname = '${login}') is distinct from '${LOGIN_COMMENT}' then`,
+    `    raise exception 'the role ${login} exists and is not this module''s';`,
+    "  end if;",
+    "end",
+    "$$;",
+    `alter role ${login} login password :'password';`,
+  ];
+  const { actAs } = postgres.login;
+  const others = DATABASE_ROLES.filter((role) => !actAs.includes(role));
+  const revoked = isOwn ? [...others, "app_connect"] : others;
+  if (revoked.length) {
+    lines.push(
+      "",
+      "-- What an earlier version had and this one does not ask for.",
+      "set client_min_messages = error;",
+      `revoke ${revoked.join(", ")} from ${login};`,
+      "reset client_min_messages;",
+      "",
+    );
+  }
+  if (actAs.length) {
+    lines.push(
+      `grant ${actAs.join(", ")} to ${login} with inherit false, set true;`,
+    );
+  }
+  if (isOwn) {
+    lines.push(
+      "",
+      `select 'create database ${login} owner ${login}'`,
+      `where not exists (select from pg_database where datname = '${login}') \\gexec`,
+      `revoke connect on database ${login} from public;`,
+      `\\connect ${login}`,
+    );
+  } else {
+    lines.push(`grant app_connect to ${login} with inherit true, set false;`);
+  }
+  if (postgres.login.schema) {
+    lines.push(
+      `create schema if not exists ${postgres.login.schema} authorization ${login};`,
+    );
+  }
+  for (const extension of postgres.extensions) {
+    lines.push(`create extension if not exists ${extension} schema public;`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function moduleFiles(manifest: Manifest): ReadonlyMap<string, string> {
+  const { name, postgres } = manifest;
+  const files = new Map<string, string>();
+  const services: Record<string, object> = {};
+  const volumes: Record<string, object> = {};
+  const before: Record<string, object> = {};
+  if (postgres) {
+    before.postgres = HEALTHY;
+    before[DATABASE_READY] = COMPLETED;
+  }
+
+  const sql = databaseSqlOf(manifest);
+  if (sql !== null) {
+    const step = serviceNameOf(name, "database");
+    const password = passwordVariableOf(name);
+    services[step] = {
+      ...sqlStep({ [password]: required(password) }),
+      depends_on: { ...before },
+    };
+    before[step] = COMPLETED;
+    files.set(`modules/${name}/database.sql`, sql);
+  }
+  const setup = setupStepOf(manifest, { ...before });
+  if (setup) {
+    const step = serviceNameOf(name, "setup");
+    services[step] = setup;
+    before[step] = COMPLETED;
+  }
+  for (const each of manifest.companions) {
+    const companion = serviceNameOf(name, each.name);
+    services[companion] = containerOf(
+      manifest,
+      each,
+      portVariableOf(name, each.name),
+    );
+    before[companion] = HEALTHY;
+  }
+  services[name] = {
+    ...containerOf(manifest, manifest.service, portVariableOf(name)),
+    depends_on: Object.keys(before).length ? before : undefined,
+  };
+  for (const container of [manifest.service, ...manifest.companions]) {
+    for (const volume of container.volumes)
+      volumes[volumeNameOf(name, volume.name)] = {};
+  }
+  const compose = {
+    services,
+    volumes: Object.keys(volumes).length ? volumes : undefined,
+  };
+  files.set(`modules/${name}/compose.yaml`, yamlFile(compose));
+  return files;
+}
+
+export function serviceNamesOf(manifest: Manifest): string[] {
+  const { name } = manifest;
+  const steps = [
+    ...(manifest.postgres?.login ? ["database"] : []),
+    ...(manifest.setup ? ["setup"] : []),
+    ...manifest.companions.map((each) => each.name),
+  ];
+  return [name, ...steps.map((step) => serviceNameOf(name, step))];
+}
+
+export function routesOf(manifest: Manifest): InstalledRoute[] {
+  const upstream = `${manifest.name}:${manifest.service.port.container}`;
+  return manifest.routes.map((route) => ({ ...route, upstream }));
+}
+
+export const imagesOf = (manifest: Manifest) =>
+  [manifest.service, ...manifest.companions].map(({ image }) => imageOf(image));

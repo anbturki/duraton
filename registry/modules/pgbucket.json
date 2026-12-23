@@ -1,0 +1,95 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "pgbucket",
+  "title": "pgbucket",
+  "description": "File storage on an S3-compatible bucket: buckets, access rules, signed links and resumable uploads",
+  "kind": "data",
+  "version": "0.1.0-alpha.2",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/pgbucket",
+    "docs": "https://github.com/anbturki/pgbucket#readme"
+  },
+  "client": { "package": "pgbucket", "version": "0.1.0-alpha.2" },
+  "postgres": {
+    "minimumVersion": 18,
+    "database": "own",
+    "login": { "actAs": ["anon", "authenticated"] }
+  },
+  "uses": ["PUBLISHABLE_KEY", "SECRET_KEY", "JWT_SECRET"],
+  "secrets": [
+    {
+      "name": "PGBUCKET_S3_ACCESS_KEY_ID",
+      "description": "The S3 server's access key id",
+      "bytes": 10
+    },
+    {
+      "name": "PGBUCKET_S3_SECRET_ACCESS_KEY",
+      "description": "The S3 server's secret"
+    }
+  ],
+  "settings": [
+    {
+      "name": "PGBUCKET_PUBLIC_URL",
+      "description": "Where clients reach the server. Signed links start with it",
+      "default": "http://127.0.0.1:3833"
+    },
+    {
+      "name": "PGBUCKET_S3_PUBLIC_URL",
+      "description": "Where clients reach the S3 server. Large uploads go there directly",
+      "default": "http://127.0.0.1:3836"
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/pgbucket",
+      "tag": "0.1.0-alpha.2",
+      "digest": "sha256:f1c7bf0fc83de1d9a505e12b305f84e66ec53404ae2b79ef40becf7a40def8c1"
+    },
+    "port": { "container": 3951, "host": 3833 },
+    "health": { "probe": "bun", "path": "/readyz" },
+    "env": {
+      "STORAGE_PUBLIC_URL": "${PGBUCKET_PUBLIC_URL}",
+      "STORAGE_DATABASE_URL": "postgres://pgbucket:${PGBUCKET_DB_PASSWORD}@postgres:5432/pgbucket",
+      "STORAGE_SECRET_KEYS": "server=${SECRET_KEY}",
+      "STORAGE_PUBLISHABLE_KEYS": "app=${PUBLISHABLE_KEY}",
+      "STORAGE_JWT_SECRET": "${JWT_SECRET}",
+      "STORAGE_S3_BUCKET": "files",
+      "STORAGE_S3_REGION": "us-east-1",
+      "STORAGE_S3_ACCESS_KEY_ID": "${PGBUCKET_S3_ACCESS_KEY_ID}",
+      "STORAGE_S3_SECRET_ACCESS_KEY": "${PGBUCKET_S3_SECRET_ACCESS_KEY}",
+      "STORAGE_S3_ENDPOINT": "http://pgbucket-s3:7070",
+      "STORAGE_S3_PUBLIC_ENDPOINT": "${PGBUCKET_S3_PUBLIC_URL}",
+      "STORAGE_S3_FORCE_PATH_STYLE": "true",
+      "STORAGE_PLAINTEXT_HOSTS": "postgres,pgbucket-s3"
+    }
+  },
+  "companions": [
+    {
+      "name": "s3",
+      "image": {
+        "repository": "ghcr.io/versity/versitygw",
+        "tag": "v1.12.0",
+        "digest": "sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158"
+      },
+      "command": [
+        "--port",
+        ":7070",
+        "--quiet",
+        "--health",
+        "/healthz",
+        "posix",
+        "/data"
+      ],
+      "port": { "container": 7070, "host": 3836 },
+      "health": { "probe": "wget", "path": "/healthz" },
+      "env": {
+        "ROOT_ACCESS_KEY": "${PGBUCKET_S3_ACCESS_KEY_ID}",
+        "ROOT_SECRET_KEY": "${PGBUCKET_S3_SECRET_ACCESS_KEY}"
+      },
+      "volumes": [{ "name": "files", "path": "/data/files" }]
+    }
+  ],
+  "routes": [{ "path": "/storage/v1" }]
+}

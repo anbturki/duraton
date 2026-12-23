@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "modules": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "data",
+              "compute",
+              "access",
+              "network",
+              "other"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+          },
+          "license": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^https:\\/\\/[A-Za-z0-9.-]+(\\/[A-Za-z0-9_.~/#-]*)?$"
+              },
+              "docs": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^https:\\/\\/[A-Za-z0-9.-]+(\\/[A-Za-z0-9_.~/#-]*)?$"
+              }
+            },
+            "required": [
+              "repository",
+              "docs"
+            ],
+            "additionalProperties": false
+          },
+          "client": {
+            "type": "object",
+            "properties": {
+              "package": {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^(@[a-z0-9-]+\\/)?[a-z0-9][a-z0-9._-]*$"
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+              }
+            },
+            "required": [
+              "package",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "manifest": {
+            "type": "string",
+            "pattern": "^modules\\/[a-z][a-z0-9-]*\\.json$",
+            "description": "Beside the index"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "description",
+          "kind",
+          "version",
+          "license",
+          "links",
+          "manifest"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "name",
+    "modules"
+  ],
+  "additionalProperties": false
+}

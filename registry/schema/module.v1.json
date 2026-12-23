@@ -1,0 +1,724 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 30,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "data",
+        "compute",
+        "access",
+        "network",
+        "other"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9.+-]+( (OR|AND|WITH) [A-Za-z0-9.+-]+)*$"
+    },
+    "links": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^https:\\/\\/[A-Za-z0-9.-]+(\\/[A-Za-z0-9_.~/#-]*)?$"
+        },
+        "docs": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^https:\\/\\/[A-Za-z0-9.-]+(\\/[A-Za-z0-9_.~/#-]*)?$"
+        }
+      },
+      "required": [
+        "repository",
+        "docs"
+      ],
+      "additionalProperties": false
+    },
+    "client": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^(@[a-z0-9-]+\\/)?[a-z0-9][a-z0-9._-]*$"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+        }
+      },
+      "required": [
+        "package",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "postgres": {
+      "type": "object",
+      "properties": {
+        "minimumVersion": {
+          "type": "integer",
+          "minimum": 14,
+          "maximum": 99
+        },
+        "database": {
+          "type": "string",
+          "enum": [
+            "app",
+            "own"
+          ],
+          "description": "app: the project's database. own: one named after the module"
+        },
+        "login": {
+          "description": "Makes a login named after the module; its password is <NAME>_DB_PASSWORD",
+          "type": "object",
+          "properties": {
+            "schema": {
+              "description": "A schema made for this login in the app database",
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z_][a-z0-9_]*$"
+            },
+            "actAs": {
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "anon",
+                  "authenticated",
+                  "app"
+                ]
+              }
+            }
+          },
+          "required": [
+            "actAs"
+          ],
+          "additionalProperties": false
+        },
+        "extensions": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "pg_trgm"
+            ]
+          }
+        },
+        "logicalReplication": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "minimumVersion",
+        "database"
+      ],
+      "additionalProperties": false
+    },
+    "uses": {
+      "default": [],
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "JWT_SECRET",
+          "PUBLISHABLE_KEY",
+          "SECRET_KEY",
+          "ALLOWED_ORIGINS"
+        ]
+      }
+    },
+    "secrets": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "prefix": {
+            "default": "",
+            "type": "string",
+            "maxLength": 20,
+            "pattern": "^[A-Za-z0-9_-]*$"
+          },
+          "bytes": {
+            "default": 32,
+            "description": "Random bytes, written as hex",
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 64
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "settings": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "default": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_./:=@,+*-]*$"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "default"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "setup": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_./:=@,+-]+$"
+          }
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "description": "Names from service.env the step is given"
+        },
+        "adminUrlVariable": {
+          "description": "Gives the step a superuser URL of the app database in this variable",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        }
+      },
+      "required": [
+        "command",
+        "env"
+      ],
+      "additionalProperties": false
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[a-z0-9.-]+\\.[a-z]+(\\/[a-z0-9]+([._-]+[a-z0-9]+)*)+$",
+              "description": "With its registry, such as ghcr.io/owner/name"
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "The digest the tag had when the manifest was written; this is what runs"
+            }
+          },
+          "required": [
+            "repository",
+            "tag",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "command": {
+          "description": "Arguments for the image's entrypoint",
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_./:=@,+-]+$"
+          }
+        },
+        "port": {
+          "type": "object",
+          "properties": {
+            "container": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "host": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            }
+          },
+          "required": [
+            "container",
+            "host"
+          ],
+          "additionalProperties": false,
+          "description": "host is the default on 127.0.0.1"
+        },
+        "health": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "probe": {
+                  "type": "string",
+                  "const": "image"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                }
+              },
+              "required": [
+                "probe",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "probe": {
+                  "type": "string",
+                  "const": "command"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                },
+                "command": {
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[A-Za-z0-9_./:=@,+-]+$"
+                  }
+                }
+              },
+              "required": [
+                "probe",
+                "path",
+                "command"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "probe": {
+                  "type": "string",
+                  "const": "bun"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                }
+              },
+              "required": [
+                "probe",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "probe": {
+                  "type": "string",
+                  "const": "wget"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                }
+              },
+              "required": [
+                "probe",
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$"
+          },
+          "description": "A value may hold ${NAME}, where NAME is in uses or is the module's own"
+        },
+        "volumes": {
+          "default": [],
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 30,
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+              }
+            },
+            "required": [
+              "name",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "image",
+        "port",
+        "health",
+        "env"
+      ],
+      "additionalProperties": false
+    },
+    "companions": {
+      "default": [],
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "image": {
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[a-z0-9.-]+\\.[a-z]+(\\/[a-z0-9]+([._-]+[a-z0-9]+)*)+$",
+                "description": "With its registry, such as ghcr.io/owner/name"
+              },
+              "tag": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "description": "The digest the tag had when the manifest was written; this is what runs"
+              }
+            },
+            "required": [
+              "repository",
+              "tag",
+              "digest"
+            ],
+            "additionalProperties": false
+          },
+          "command": {
+            "description": "Arguments for the image's entrypoint",
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[A-Za-z0-9_./:=@,+-]+$"
+            }
+          },
+          "port": {
+            "type": "object",
+            "properties": {
+              "container": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "host": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "container",
+              "host"
+            ],
+            "additionalProperties": false,
+            "description": "host is the default on 127.0.0.1"
+          },
+          "health": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "probe": {
+                    "type": "string",
+                    "const": "image"
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                  }
+                },
+                "required": [
+                  "probe",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "probe": {
+                    "type": "string",
+                    "const": "command"
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                  },
+                  "command": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^[A-Za-z0-9_./:=@,+-]+$"
+                    }
+                  }
+                },
+                "required": [
+                  "probe",
+                  "path",
+                  "command"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "probe": {
+                    "type": "string",
+                    "const": "bun"
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                  }
+                },
+                "required": [
+                  "probe",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "probe": {
+                    "type": "string",
+                    "const": "wget"
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                  }
+                },
+                "required": [
+                  "probe",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "env": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$"
+            },
+            "description": "A value may hold ${NAME}, where NAME is in uses or is the module's own"
+          },
+          "volumes": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 30,
+                  "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$"
+                }
+              },
+              "required": [
+                "name",
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "image",
+          "port",
+          "health",
+          "env"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "routes": {
+      "default": [],
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[a-z0-9_.-]+)+$"
+          },
+          "stripPrefix": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "name",
+    "title",
+    "description",
+    "kind",
+    "version",
+    "license",
+    "links",
+    "service"
+  ],
+  "additionalProperties": false
+}

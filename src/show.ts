@@ -1,0 +1,128 @@
+import { styleText } from "node:util";
+import { createTwoFilesPatch } from "diff";
+import { isBuiltIn } from "./commands.ts";
+import { ENV_FILE, SHARED_VALUE_MEANING } from "./constants.ts";
+import { CHANGE, type Change, type Draft, type FileChange } from "./draft.ts";
+import { visible } from "./failure.ts";
+import type { Manifest } from "./manifest.ts";
+import { imagesOf, moduleFiles } from "./render-module.ts";
+import type { LoadedManifest } from "./source.ts";
+
+const SIGN: Readonly<Record<Change, string>> = {
+  [CHANGE.create]: "+",
+  [CHANGE.update]: "~",
+  [CHANGE.edited]: "!",
+  [CHANGE.remove]: "-",
+};
+
+export const say = (line = "") => {
+  process.stdout.write(`${line}\n`);
+};
+
+export const heading = (text: string) => say(styleText("bold", text));
+
+export function sayDiff({ path, before, after }: FileChange): void {
+  const patch = createTwoFilesPatch(path, path, before, after, "yours", "new", {
+    context: 2,
+  });
+  for (const line of visible(patch).split("\n").slice(1)) {
+    if (line.startsWith("+")) say(styleText("green", line));
+    else if (line.startsWith("-")) say(styleText("red", line));
+    else say(line);
+  }
+}
+
+/** What a module from someone else may do, said in full before the question. */
+function sayAccess(manifest: Manifest): void {
+  say("  Runs these images on your machine:");
+  for (const image of imagesOf(manifest)) say(`    ${image}`);
+  const commands = [manifest.service, ...manifest.companions].flatMap(
+    ({ command, health }) => [
+      ...(command ? [command] : []),
+      ...("command" in health ? [health.command] : []),
+    ],
+  );
+  if (manifest.setup) commands.push(manifest.setup.command);
+  for (const command of commands)
+    say(`  With the arguments: ${command.join(" ")}`);
+  const { postgres } = manifest;
+  if (postgres?.login) {
+    const place =
+      postgres.database === "own"
+        ? "a database of its own"
+        : "your app database";
+    say(`  Gets a login to ${place}`);
+    const roles = postgres.login.actAs.join(", ");
+    if (roles)
+      say(
+        `  Its login may act as: ${roles}${roles.includes("app") ? " (app owns your tables)" : ""}`,
+      );
+  }
+  if (manifest.setup?.adminUrlVariable) {
+    say(
+      styleText(
+        "yellow",
+        "  Its set-up step signs in to Postgres as the superuser",
+      ),
+    );
+  }
+  if (postgres?.logicalReplication)
+    say("  Turns on logical replication in Postgres");
+  for (const { path } of manifest.routes)
+    say(`  Answers at ${path} when you use the gateway`);
+  for (const { name, default: value } of manifest.settings)
+    say(`  Sets ${name}=${value}`);
+  for (const name of manifest.uses) {
+    say(
+      styleText("yellow", `  Is given ${name}: ${SHARED_VALUE_MEANING[name]}`),
+    );
+  }
+}
+
+export function sayModule(loaded: LoadedManifest): void {
+  const { manifest, source, digest } = loaded;
+  heading(`${manifest.title} ${manifest.version}`);
+  say(`  ${manifest.description}`);
+  if (isBuiltIn(loaded)) return;
+  say(`  From ${source}`);
+  say(`  Manifest ${digest}`);
+  for (const [path, content] of moduleFiles(manifest)) {
+    heading(path);
+    say(visible(content));
+  }
+}
+
+export function sayWarnings(added: readonly LoadedManifest[]): void {
+  for (const loaded of added) {
+    if (isBuiltIn(loaded)) continue;
+    heading(`What ${loaded.manifest.name} may do`);
+    sayAccess(loaded.manifest);
+  }
+}
+
+export function sayPlan(draft: Draft): void {
+  const files = [...draft.changes, ...draft.rootChanges()];
+  if (files.length) heading("Files");
+  for (const { path, change } of files) say(`  ${SIGN[change]} ${path}`);
+  if (draft.newVariables.length) {
+    heading(`New in ${ENV_FILE} (values are not shown)`);
+    for (const { name } of draft.newVariables) say(`  + ${name}`);
+  }
+  if (draft.keptVariables.length) {
+    heading(`Already in ${ENV_FILE}, used as they are`);
+    say(`  ${draft.keptVariables.join(", ")}`);
+  }
+  for (const change of files) {
+    if (change.change === CHANGE.update) sayDiff(change);
+  }
+}
+
+export function sayNext(added: readonly LoadedManifest[]): void {
+  heading("Next");
+  say("  docker compose up -d --wait");
+  for (const { manifest } of added) {
+    const { client, links } = manifest;
+    if (client) say(`  npm install ${client.package}@${client.version}`);
+    say(`  ${links.docs}`);
+  }
+}

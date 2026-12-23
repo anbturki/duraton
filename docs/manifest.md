@@ -1,0 +1,72 @@
+# Manifest
+
+One JSON file describes a module. The exact rules are in the [JSON Schema](../registry/schema/module.v1.json). A whole one: [rowseek.json](../registry/modules/rowseek.json).
+
+| Field                                      | What it is                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `schemaVersion`                            | `1`                                                                                                                            |
+| `name`                                     | Lower-case letters, digits and hyphens. Names the service, its login and its folder. From another registry it starts with `x-` |
+| `title`, `description`, `license`, `links` | Shown in lists                                                                                                                 |
+| `kind`                                     | `data`, `compute` (runs code), `access` (people and keys), `network` or `other`                                                |
+| `version`                                  | The module's version                                                                                                           |
+| `client`                                   | The npm package an app uses, and its version                                                                                   |
+| `postgres`                                 | What it needs from Postgres, below. Leave out for none                                                                         |
+| `uses`                                     | Shared values it is given: `JWT_SECRET`, `PUBLISHABLE_KEY`, `SECRET_KEY`, `ALLOWED_ORIGINS`                                    |
+| `secrets`                                  | Values made at random for this module: `name`, `description`, `prefix`, `bytes`                                                |
+| `settings`                                 | Values a person may change: `name`, `description`, `default`                                                                   |
+| `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat                                          |
+| `service`                                  | The container, below                                                                                                           |
+| `companions`                               | More containers it needs, each with a `name`                                                                                   |
+| `routes`                                   | Paths for the gateway: `path`, in lower case, and `stripPrefix` when the module does not know the path                         |
+
+Names in `secrets` and `settings` start with the module's own: `ROWSEEK_`.
+
+## `postgres`
+
+| Field                | What it is                                                                 |
+| -------------------- | -------------------------------------------------------------------------- |
+| `minimumVersion`     | For readers. The project runs Postgres 18                                  |
+| `database`           | `app`, the project's own, or `own`, one named after the module             |
+| `login`              | Makes a login named after the module. Its password is `<NAME>_DB_PASSWORD` |
+| `login.actAs`        | Roles it may switch to: `anon`, `authenticated`, `app`                     |
+| `login.schema`       | A schema made for it in the `app` database                                 |
+| `extensions`         | `pg_trgm`                                                                  |
+| `logicalReplication` | Sets `wal_level` to `logical`                                              |
+
+### `app` or `own`
+
+| Choose | When the module                            | Today              |
+| ------ | ------------------------------------------ | ------------------ |
+| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek |
+| `own`  | Keeps only tables of its own               | pgbucket, durarun  |
+
+Both are on the project's one Postgres, so there is one server to run and back up. A module with a database of its own cannot clash with the user's tables or migrations, and its access rules cannot read them.
+
+The database is at `postgres:5432`. In a name, a hyphen becomes an underscore for the login and the database.
+
+## `service`
+
+| Field     | What it is                                                                                |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `image`   | `repository`, `tag` and `digest`. The digest is what runs                                 |
+| `command` | Arguments, one in each item                                                               |
+| `port`    | `container`, and `host`: the default on 127.0.0.1                                         |
+| `health`  | `path`, and `probe`: how the container is asked                                           |
+| `env`     | Environment. A value may hold `${NAME}`, where `NAME` is in `uses` or is the module's own |
+| `volumes` | Named volumes: `name` and `path`                                                          |
+
+| `probe`       | The container is asked by                 |
+| ------------- | ----------------------------------------- |
+| `image`       | The image's own `HEALTHCHECK`             |
+| `command`     | `health.command`, a command in the image  |
+| `bun`, `wget` | That program in the image, calling `path` |
+
+A module's containers run with no Linux capabilities and may not gain privileges. A module that needs one does not fit version 1.
+
+## `setup`
+
+| Field              | What it is                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command`          | Arguments for the module's image                                                                                                                                         |
+| `env`              | Names from `service.env` it is given                                                                                                                                     |
+| `adminUrlVariable` | Gives it a superuser URL of the `app` database, with `search_path` set to `pg_catalog, pg_temp`. People are warned, so ask only when `postgres` cannot say what you need |
