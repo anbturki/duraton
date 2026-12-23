@@ -1,0 +1,75 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "mailwicket",
+  "title": "mailwicket",
+  "description": "One endpoint to send email through your own SMTP server or Amazon SES, with its own keys, sending limits and suppression list",
+  "ability": {
+    "title": "Email sending",
+    "sentence": "Sends your app's email, and stops mailing addresses that bounced."
+  },
+  "kind": "network",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/mailwicket",
+    "docs": "https://github.com/anbturki/mailwicket#readme"
+  },
+  "client": {
+    "package": "mailwicket",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 14,
+    "database": "own",
+    "login": {
+      "actAs": []
+    }
+  },
+  "secrets": [
+    {
+      "name": "MAILWICKET_ADMIN_KEY",
+      "description": "Manages providers, keys, templates and suppressions"
+    },
+    {
+      "name": "MAILWICKET_ENCRYPTION_KEY",
+      "description": "Seals the providers' passwords and waiting messages. Keep a copy",
+      "bytes": 32
+    }
+  ],
+  "settings": [
+    {
+      "name": "MAILWICKET_PRIVATE_SMTP_HOSTS",
+      "description": "SMTP servers on your own network, each with its port, such as mailpit:1025",
+      "default": ""
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/mailwicket",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:d1c8cb31faee39587b4fc632260c0a703ddb04bff52ee73b8efbbfe0ab2465b7"
+    },
+    "port": {
+      "container": 3860,
+      "host": 3860
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "MAIL_DATABASE_URL": "postgres://mailwicket:${MAILWICKET_DB_PASSWORD}@postgres:5432/mailwicket",
+      "MAIL_DATABASE_PLAINTEXT_HOSTS": "postgres",
+      "MAIL_ADMIN_KEY": "${MAILWICKET_ADMIN_KEY}",
+      "MAIL_ENCRYPTION_KEY": "${MAILWICKET_ENCRYPTION_KEY}",
+      "MAIL_PRIVATE_SMTP_HOSTS": "${MAILWICKET_PRIVATE_SMTP_HOSTS}"
+    },
+    "stopSeconds": 70
+  },
+  "routes": [
+    {
+      "path": "/v1/feedback/ses"
+    }
+  ]
+}

@@ -9,7 +9,7 @@
     "sentence": "Long work that finishes, even after a crash."
   },
   "kind": "compute",
-  "version": "0.1.0-alpha.4",
+  "version": "0.1.0-alpha.5",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/durarun",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "durarun",
-    "version": "0.1.0-alpha.4"
+    "version": "0.1.0-alpha.5"
   },
   "postgres": {
     "minimumVersion": 18,
@@ -47,8 +47,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/durarun",
-      "tag": "0.1.0-alpha.4",
-      "digest": "sha256:1f7804cf5ac13fe72d352f12bca90a1bdd6d5eb4a7d2705be6133aa528e68ad7"
+      "tag": "0.1.0-alpha.5",
+      "digest": "sha256:8c6f4845f52f70f303300b1e3d2fe45f8bad9e98e90303950539651f358980af"
     },
     "port": {
       "container": 4717,

@@ -1,7 +1,11 @@
 import { styleText } from "node:util";
 import { createTwoFilesPatch } from "diff";
 import { isBuiltIn } from "./commands.ts";
-import { ENV_FILE, SHARED_VALUE_MEANING } from "./constants.ts";
+import {
+  type DatabaseRole,
+  ENV_FILE,
+  SHARED_VALUE_MEANING,
+} from "./constants.ts";
 import { CHANGE, type Change, type Draft, type FileChange } from "./draft.ts";
 import { visible } from "./failure.ts";
 import type { Manifest } from "./manifest.ts";
@@ -43,6 +47,9 @@ export function sayDiff(draft: Draft, change: FileChange): void {
   }
 }
 
+const rolesIn = (roles: readonly DatabaseRole[]) =>
+  `${roles.join(", ")}${roles.includes("app") ? " (app owns your tables)" : ""}`;
+
 /** What a module from someone else may do, said in full before the question. */
 function sayAccess(manifest: Manifest): void {
   say("  Runs these images on your machine:");
@@ -63,11 +70,13 @@ function sayAccess(manifest: Manifest): void {
         ? "a database of its own"
         : "your app database";
     say(`  Gets a login to ${place}`);
-    const roles = postgres.login.actAs.join(", ");
-    if (roles)
-      say(
-        `  Its login may act as: ${roles}${roles.includes("app") ? " (app owns your tables)" : ""}`,
-      );
+    if (postgres.login.actAs.length)
+      say(`  Its login may act as: ${rolesIn(postgres.login.actAs)}`);
+  }
+  if (postgres?.appLogin) {
+    say(
+      `  Gets a second login, to your app database, which may act as: ${rolesIn(postgres.appLogin.actAs)}`,
+    );
   }
   if (manifest.setup?.adminUrlVariable) {
     say(

@@ -9,7 +9,7 @@
     "sentence": "Runs your own small pieces of code when they are called, or on a schedule."
   },
   "kind": "compute",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/fnporch",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "fnporch",
-    "version": "0.1.0-alpha.1"
+    "version": "0.1.0-alpha.2"
   },
   "postgres": {
     "minimumVersion": 14,
@@ -51,8 +51,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/fnporch",
-      "tag": "0.1.0-alpha.1",
-      "digest": "sha256:37c2e2f8a65a483e5e0b9397bb8198e9492de31c474fd5767409699cef805671"
+      "tag": "0.1.0-alpha.2",
+      "digest": "sha256:cc1836304a763bd5e169413f8a6392e0bc89f7b86bae23d5cc847dba2bffb8d3"
     },
     "port": {
       "container": 3991,
@@ -81,7 +81,7 @@
       }
     },
     "limits": {
-      "memoryMb": 2048,
+      "memoryMb": 2304,
       "cpus": 2,
       "processes": 512
     },

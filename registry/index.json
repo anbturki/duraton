@@ -33,7 +33,7 @@
         "sentence": "Long work that finishes, even after a crash."
       },
       "kind": "compute",
-      "version": "0.1.0-alpha.4",
+      "version": "0.1.0-alpha.5",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/durarun",
@@ -41,7 +41,7 @@
       },
       "client": {
         "package": "durarun",
-        "version": "0.1.0-alpha.4"
+        "version": "0.1.0-alpha.5"
       },
       "manifest": "modules/durarun.json"
     },
@@ -54,7 +54,7 @@
         "sentence": "Runs your own small pieces of code when they are called, or on a schedule."
       },
       "kind": "compute",
-      "version": "0.1.0-alpha.1",
+      "version": "0.1.0-alpha.2",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/fnporch",
@@ -62,9 +62,30 @@
       },
       "client": {
         "package": "fnporch",
-        "version": "0.1.0-alpha.1"
+        "version": "0.1.0-alpha.2"
       },
       "manifest": "modules/fnporch.json"
+    },
+    {
+      "name": "mailwicket",
+      "title": "mailwicket",
+      "description": "One endpoint to send email through your own SMTP server or Amazon SES, with its own keys, sending limits and suppression list",
+      "ability": {
+        "title": "Email sending",
+        "sentence": "Sends your app's email, and stops mailing addresses that bounced."
+      },
+      "kind": "network",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/mailwicket",
+        "docs": "https://github.com/anbturki/mailwicket#readme"
+      },
+      "client": {
+        "package": "mailwicket",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/mailwicket.json"
     },
     {
       "name": "modelwicket",
@@ -96,7 +117,7 @@
         "sentence": "Photos and documents, kept in your own S3 bucket."
       },
       "kind": "data",
-      "version": "0.1.0-alpha.3",
+      "version": "0.1.0-alpha.4",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/pgbucket",
@@ -104,7 +125,7 @@
       },
       "client": {
         "package": "pgbucket",
-        "version": "0.1.0-alpha.3"
+        "version": "0.1.0-alpha.4"
       },
       "manifest": "modules/pgbucket.json"
     },
@@ -128,6 +149,27 @@
         "version": "0.1.0-alpha.2"
       },
       "manifest": "modules/pgchannel.json"
+    },
+    {
+      "name": "pgtally",
+      "title": "pgtally",
+      "description": "Counts usage events once each, holds customers to caps, sends alerts and prices the month, in your own Postgres",
+      "ability": {
+        "title": "Usage metering",
+        "sentence": "Counts what your customers use, stops them at a cap and prices the month."
+      },
+      "kind": "network",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/pgtally",
+        "docs": "https://github.com/anbturki/pgtally#readme"
+      },
+      "client": {
+        "package": "pgtally",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/pgtally.json"
     },
     {
       "name": "rowdoor",
@@ -180,7 +222,7 @@
         "sentence": "Finds your data as people type."
       },
       "kind": "data",
-      "version": "0.1.0-alpha.3",
+      "version": "0.1.0-alpha.4",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/rowseek",
@@ -188,7 +230,7 @@
       },
       "client": {
         "package": "rowseek",
-        "version": "0.1.0-alpha.3"
+        "version": "0.1.0-alpha.4"
       },
       "manifest": "modules/rowseek.json"
     },

@@ -25,22 +25,25 @@ Names in `secrets` and `settings` start with the module's own: `ROWSEEK_`.
 
 ## `postgres`
 
-| Field                | What it is                                                                 |
-| -------------------- | -------------------------------------------------------------------------- |
-| `minimumVersion`     | For readers. The project runs Postgres 18                                  |
-| `database`           | `app`, the project's own, or `own`, one named after the module             |
-| `login`              | Makes a login named after the module. Its password is `<NAME>_DB_PASSWORD` |
-| `login.actAs`        | Roles it may switch to: `anon`, `authenticated`, `app`                     |
-| `login.schema`       | A schema made for it in the `app` database                                 |
-| `extensions`         | `pg_trgm`                                                                  |
-| `logicalReplication` | Sets `wal_level` to `logical`                                              |
+| Field                | What it is                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `minimumVersion`     | For readers. The project runs Postgres 18                                                    |
+| `database`           | `app`, the project's own, or `own`, one named after the module                               |
+| `login`              | Makes a login named after the module. Its password is `<NAME>_DB_PASSWORD`                   |
+| `login.actAs`        | Roles it may switch to: `anon`, `authenticated`, `app`                                       |
+| `login.schema`       | A schema made for it in the `app` database                                                   |
+| `appLogin.actAs`     | Makes a second login, `<name>_app`, to the `app` database, that only switches to these roles |
+| `extensions`         | `pg_trgm`                                                                                    |
+| `logicalReplication` | Sets `wal_level` to `logical`                                                                |
+
+If your module runs the user's own code, such as access rules and triggers, you can keep that code away from the module's own rights: ask for `appLogin`, run the code there, and leave `login.actAs` empty. The password of the second login is `<NAME>_APP_DB_PASSWORD`.
 
 ### `app` or `own`
 
-| Choose | When the module                            | Today                                            |
-| ------ | ------------------------------------------ | ------------------------------------------------ |
-| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin  |
-| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch |
+| Choose | When the module                            | Today                                                                 |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------- |
+| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin                       |
+| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch, mailwicket, pgtally |
 
 Both are on the project's one Postgres, so there is one server to run and back up. A module with a database of its own cannot clash with the user's tables or migrations, and its access rules cannot read them.
 

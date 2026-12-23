@@ -5,12 +5,12 @@
     "": {
       "name": "notes-example",
       "dependencies": {
-        "durarun": "0.1.0-alpha.4",
+        "durarun": "0.1.0-alpha.5",
         "jose": "6.3.1",
         "pg": "8.23.1",
-        "pgbucket": "0.1.0-alpha.3",
+        "pgbucket": "0.1.0-alpha.4",
         "pgchannel": "0.1.0-alpha.2",
-        "rowseek": "0.1.0-alpha.3",
+        "rowseek": "0.1.0-alpha.4",
       },
       "devDependencies": {
         "@types/pg": "8.23.1",
@@ -22,7 +22,7 @@
 
     "@types/pg": ["@types/pg@8.23.1", "", { "dependencies": { "@types/node": "*", "pg-protocol": "*", "pg-types": "^2.2.0" } }, "sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A=="],
 
-    "durarun": ["durarun@0.1.0-alpha.4", "", {}, "sha512-5MGxgzUvZ5QlO05fhltXamiXuCfDM7hncluTXWu480xbfHI92H1sfrp2yT0jnZj/3Ur1G7/6BJALHRVKjPLonQ=="],
+    "durarun": ["durarun@0.1.0-alpha.5", "", {}, "sha512-kpMBz4NIyruS+GBXIixgvavykXe+a2VTaO63JbjvYFpAHmBA0YzbkK94HtWcWdQgDj9/d2px/i3lYk+6bGeEig=="],
 
     "jose": ["jose@6.3.1", "", {}, "sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg=="],
 
@@ -40,7 +40,7 @@
 
     "pg-types": ["pg-types@2.2.0", "", { "dependencies": { "pg-int8": "1.0.1", "postgres-array": "~2.0.0", "postgres-bytea": "~1.0.0", "postgres-date": "~1.0.4", "postgres-interval": "^1.1.0" } }, "sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA=="],
 
-    "pgbucket": ["pgbucket@0.1.0-alpha.3", "", {}, "sha512-2GIOaPV62pAc28CwtQ19rqyo5n65d9XrpkkyO67dLk6awkbarAxRxDNM6C0DEo507d4xaHR7AK9I7s5ftGbywQ=="],
+    "pgbucket": ["pgbucket@0.1.0-alpha.4", "", {}, "sha512-498yKFIoBRGj62fWLV3VeJWiYrn1ODQ1SeVN8QHWSgxnLqptI9i2SzSXxyIs6fukGA6cQcB93CIiZyTXgI6OKw=="],
 
     "pgchannel": ["pgchannel@0.1.0-alpha.2", "", {}, "sha512-NjiKZJakY3QkEKD+hwxU4elduwZFgQWTs61G/7JLjr6djajXeViuuVWeYg2tiCZ4O9cmB6nLbidtXDnyy0zIQQ=="],
 
@@ -54,7 +54,7 @@
 
     "postgres-interval": ["postgres-interval@1.2.0", "", { "dependencies": { "xtend": "^4.0.0" } }, "sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ=="],
 
-    "rowseek": ["rowseek@0.1.0-alpha.3", "", {}, "sha512-0kGE57Gj1z7HQt9Sd9D/XaawVeklynKys1I7eYh5t+Rw9xwLfjrD9Tob4n+9NQMQFvXkQJh9oe1Spl3iXqisng=="],
+    "rowseek": ["rowseek@0.1.0-alpha.4", "", {}, "sha512-GSUk4s9DQ8rxh4WyDC8S15AZIvcgxMR/CJ0y5H7GXcj1orSq/kaSNpivDz5j6oKtmPrlzNLrGw1dFtMPEn/wIQ=="],
 
     "split2": ["split2@4.2.0", "", {}, "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg=="],
 

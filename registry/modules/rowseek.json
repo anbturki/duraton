@@ -9,7 +9,7 @@
     "sentence": "Finds your data as people type."
   },
   "kind": "data",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/rowseek",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "rowseek",
-    "version": "0.1.0-alpha.3"
+    "version": "0.1.0-alpha.4"
   },
   "postgres": {
     "minimumVersion": 16,
@@ -32,8 +32,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/rowseek",
-      "tag": "0.1.0-alpha.3",
-      "digest": "sha256:535dec8da7d32e62b1a6e32a199909d13ef74e0313f03efb64385c243a9e28c6"
+      "tag": "0.1.0-alpha.4",
+      "digest": "sha256:39a4524127efc2381932e465c59231981da7f6dd633afd26e1b7054772baa446"
     },
     "port": {
       "container": 3971,

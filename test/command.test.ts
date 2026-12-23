@@ -62,6 +62,7 @@ const foreign = {
   postgres: {
     ...rowseek.postgres,
     login: { ...rowseek.postgres.login, schema: "x_finder" },
+    appLogin: { actAs: ["anon"] },
   },
 };
 
@@ -273,6 +274,9 @@ describe("a module from someone else", () => {
     expect(asked.code).toBe(1);
     expect(asked.output).toContain("Is given SECRET_KEY");
     expect(asked.output).toContain("Its login may act as: app");
+    expect(asked.output).toContain(
+      "Gets a second login, to your app database, which may act as: anon",
+    );
     expect(asked.output).toContain("Answers at /finder");
     expect(asked.output).toContain("X_FINDER_PORT:-3839}:3971");
     expect(await contentsOf(made)).toEqual(before);
@@ -296,6 +300,18 @@ describe("a module from someone else", () => {
     expect(await made.file("modules/x-finder/compose.yaml").exists()).toBe(
       true,
     );
+
+    const sql = await made.file("modules/x-finder/database.sql").text();
+    expect(sql).toContain("grant anon to x_finder_app with inherit false");
+    expect(sql).toContain("revoke authenticated, app from x_finder_app;");
+    const namesake = serve("/namesake.json", {
+      ...foreign,
+      name: "x-finder-app",
+      postgres: { ...foreign.postgres, login: { actAs: [] } },
+    });
+    const clash = await tool(made.folder, ["add", namesake]);
+    expect(clash.output).toContain("both use X_FINDER_APP_DB_PASSWORD");
+    expect(clash.code).toBe(1);
 
     await tool(made.folder, ["remove", "x-finder", "--yes"]);
     const elsewhere = serve("/elsewhere.json", foreign);

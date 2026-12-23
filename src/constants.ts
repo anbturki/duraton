@@ -25,6 +25,7 @@ export const DATABASE_PLACE = { app: "app", own: "own" } as const;
 
 /** Postgres roles a module's login may act as. `app` owns the project's tables. */
 export const DATABASE_ROLES = ["anon", "authenticated", "app"] as const;
+export type DatabaseRole = (typeof DATABASE_ROLES)[number];
 
 /** Extensions in the official Postgres image that a module may ask for. */
 export const DATABASE_EXTENSIONS = ["pg_trgm"] as const;

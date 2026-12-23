@@ -154,6 +154,29 @@
           ],
           "additionalProperties": false
         },
+        "appLogin": {
+          "description": "Makes a second login, <name>_app, to the app database, which only acts as these roles; its password is <NAME>_APP_DB_PASSWORD",
+          "type": "object",
+          "properties": {
+            "actAs": {
+              "minItems": 1,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "anon",
+                  "authenticated",
+                  "app"
+                ]
+              }
+            }
+          },
+          "required": [
+            "actAs"
+          ],
+          "additionalProperties": false
+        },
         "extensions": {
           "default": [],
           "type": "array",

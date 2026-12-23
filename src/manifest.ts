@@ -181,6 +181,14 @@ const postgres = z.strictObject({
     .describe(
       "Makes a login named after the module; its password is <NAME>_DB_PASSWORD",
     ),
+  appLogin: z
+    .strictObject({
+      actAs: z.array(z.enum(DATABASE_ROLES)).min(1).max(DATABASE_ROLES.length),
+    })
+    .optional()
+    .describe(
+      "Makes a second login, <name>_app, to the app database, which only acts as these roles; its password is <NAME>_APP_DB_PASSWORD",
+    ),
   extensions: z.array(z.enum(DATABASE_EXTENSIONS)).default([]),
   logicalReplication: z.boolean().default(false),
 });
@@ -305,6 +313,9 @@ export function variablePrefixOf(moduleName: string): string {
 export const passwordVariableOf = (moduleName: string) =>
   `${variablePrefixOf(moduleName)}DB_PASSWORD`;
 
+export const appPasswordVariableOf = (moduleName: string) =>
+  `${variablePrefixOf(moduleName)}APP_DB_PASSWORD`;
+
 export const portVariableOf = (moduleName: string, companionName?: string) => {
   const owner = companionName ? `${moduleName}-${companionName}` : moduleName;
   return `${variablePrefixOf(owner)}PORT`;
@@ -331,9 +342,13 @@ export function ownVariablesOf(manifest: Manifest): string[] {
   const password = manifest.postgres?.login
     ? [passwordVariableOf(manifest.name)]
     : [];
+  const appPassword = manifest.postgres?.appLogin
+    ? [appPasswordVariableOf(manifest.name)]
+    : [];
   return [
     ...portVariablesOf(manifest),
     ...password,
+    ...appPassword,
     ...manifest.secrets.map((each) => each.name),
     ...manifest.settings.map((each) => each.name),
   ];
@@ -367,6 +382,9 @@ export const manifestSchema = shape.superRefine((manifest, context) => {
   }
   if (ownDatabase && manifest.postgres?.login?.schema) {
     refuse(["postgres", "login", "schema"], "is for the app database only");
+  }
+  if (manifest.postgres?.appLogin && !manifest.postgres.login) {
+    refuse(["postgres", "appLogin"], "needs `login`");
   }
   if (manifest.setup?.adminUrlVariable && !manifest.postgres) {
     refuse(["setup", "adminUrlVariable"], "needs `postgres`");

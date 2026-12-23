@@ -12,6 +12,7 @@ import type { Draft } from "./draft.ts";
 import { randomHex, randomSecret } from "./env-file.ts";
 import { Failure } from "./failure.ts";
 import {
+  appPasswordVariableOf,
   type Manifest,
   ownVariablesOf,
   passwordVariableOf,
@@ -212,6 +213,13 @@ function planVariables(draft: Draft, manifest: Manifest): void {
     draft.variable(
       passwordVariableOf(manifest.name),
       `${manifest.title}: its database login`,
+      () => randomHex(SECRET_BYTES),
+    );
+  }
+  if (manifest.postgres?.appLogin) {
+    draft.variable(
+      appPasswordVariableOf(manifest.name),
+      `${manifest.title}: its second login, to your app database`,
       () => randomHex(SECRET_BYTES),
     );
   }

@@ -44,6 +44,14 @@ const ALONE = {
     url: "http://127.0.0.1:3991/v1/functions",
     key: "FNPORCH_ADMIN_KEY",
   },
+  mailwicket: {
+    url: "http://127.0.0.1:3860/v1/admin/providers",
+    key: "MAILWICKET_ADMIN_KEY",
+  },
+  pgtally: {
+    url: "http://127.0.0.1:3430/v1/admin/meters",
+    key: "PGTALLY_ADMIN_KEY",
+  },
 } as const;
 
 const SIGN_IN = {

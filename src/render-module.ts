@@ -2,10 +2,12 @@ import {
   ADMIN_SEARCH_PATH,
   DATABASE_PLACE,
   DATABASE_ROLES,
+  type DatabaseRole,
   HEALTH_PROBE,
   type TokenValue,
 } from "./constants.ts";
 import {
+  appPasswordVariableOf,
   type Container,
   type Health,
   keySetEnvironmentOf,
@@ -31,6 +33,8 @@ const HEALTHY = { condition: "service_healthy" };
 const LOGIN_COMMENT = "module login";
 
 export const loginOf = (moduleName: string) => moduleName.replaceAll("-", "_");
+
+export const appLoginOf = (moduleName: string) => `${loginOf(moduleName)}_app`;
 
 const imageOf = ({ repository, tag, digest }: Container["image"]) =>
   `${repository}:${tag}@${digest}`;
@@ -146,6 +150,51 @@ function setupStepOf(manifest: Manifest, dependsOn: object) {
   };
 }
 
+interface Login {
+  name: string;
+  actAs: readonly DatabaseRole[];
+  usesAppDatabase: boolean;
+}
+
+function loginSqlOf(login: Login): string[] {
+  const { name, actAs, usesAppDatabase } = login;
+  const lines = [
+    "do $$",
+    "begin",
+    `  if not exists (select from pg_roles where rolname = '${name}') then`,
+    `    create role ${name} login noinherit;`,
+    `    comment on role ${name} is '${LOGIN_COMMENT}';`,
+    "  end if;",
+    `  if (select shobj_description(oid, 'pg_authid') from pg_roles where rolname = '${name}') is distinct from '${LOGIN_COMMENT}' then`,
+    `    raise exception 'the role ${name} exists and is not this module''s';`,
+    "  end if;",
+    "end",
+    "$$;",
+    `alter role ${name} login password :'password';`,
+  ];
+  const others = DATABASE_ROLES.filter((role) => !actAs.includes(role));
+  const revoked = usesAppDatabase ? others : [...others, "app_connect"];
+  if (revoked.length) {
+    lines.push(
+      "",
+      "-- What an earlier version had and this one does not ask for.",
+      "set client_min_messages = error;",
+      `revoke ${revoked.join(", ")} from ${name};`,
+      "reset client_min_messages;",
+      "",
+    );
+  }
+  if (actAs.length) {
+    lines.push(
+      `grant ${actAs.join(", ")} to ${name} with inherit false, set true;`,
+    );
+  }
+  if (usesAppDatabase) {
+    lines.push(`grant app_connect to ${name} with inherit true, set false;`);
+  }
+  return lines;
+}
+
 /** The names in here passed the manifest's checks: lower-case letters, digits and underscores. */
 function databaseSqlOf(manifest: Manifest): string | null {
   const { postgres } = manifest;
@@ -159,35 +208,22 @@ function databaseSqlOf(manifest: Manifest): string | null {
     "-- Steps of several modules may run at once; this one waits for its turn.",
     "select pg_advisory_lock(hashtextextended('module databases', 0));",
     "",
-    "do $$",
-    "begin",
-    `  if not exists (select from pg_roles where rolname = '${login}') then`,
-    `    create role ${login} login noinherit;`,
-    `    comment on role ${login} is '${LOGIN_COMMENT}';`,
-    "  end if;",
-    `  if (select shobj_description(oid, 'pg_authid') from pg_roles where rolname = '${login}') is distinct from '${LOGIN_COMMENT}' then`,
-    `    raise exception 'the role ${login} exists and is not this module''s';`,
-    "  end if;",
-    "end",
-    "$$;",
-    `alter role ${login} login password :'password';`,
+    ...loginSqlOf({
+      name: login,
+      actAs: postgres.login.actAs,
+      usesAppDatabase: !isOwn,
+    }),
   ];
-  const { actAs } = postgres.login;
-  const others = DATABASE_ROLES.filter((role) => !actAs.includes(role));
-  const revoked = isOwn ? [...others, "app_connect"] : others;
-  if (revoked.length) {
+  if (postgres.appLogin) {
     lines.push(
       "",
-      "-- What an earlier version had and this one does not ask for.",
-      "set client_min_messages = error;",
-      `revoke ${revoked.join(", ")} from ${login};`,
-      "reset client_min_messages;",
-      "",
-    );
-  }
-  if (actAs.length) {
-    lines.push(
-      `grant ${actAs.join(", ")} to ${login} with inherit false, set true;`,
+      "-- A second login, which only acts as the roles below.",
+      `\\getenv password ${appPasswordVariableOf(manifest.name)}`,
+      ...loginSqlOf({
+        name: appLoginOf(manifest.name),
+        actAs: postgres.appLogin.actAs,
+        usesAppDatabase: true,
+      }),
     );
   }
   if (isOwn) {
@@ -198,8 +234,6 @@ function databaseSqlOf(manifest: Manifest): string | null {
       `revoke connect on database ${login} from public;`,
       `\\connect ${login}`,
     );
-  } else {
-    lines.push(`grant app_connect to ${login} with inherit true, set false;`);
   }
   if (postgres.login.schema) {
     lines.push(
@@ -226,9 +260,12 @@ export function moduleFiles(manifest: Manifest): ReadonlyMap<string, string> {
   const sql = databaseSqlOf(manifest);
   if (sql !== null) {
     const step = serviceNameOf(name, "database");
-    const password = passwordVariableOf(name);
+    const passwords = [passwordVariableOf(name)];
+    if (postgres?.appLogin) passwords.push(appPasswordVariableOf(name));
     services[step] = {
-      ...sqlStep({ [password]: required(password) }),
+      ...sqlStep(
+        Object.fromEntries(passwords.map((each) => [each, required(each)])),
+      ),
       depends_on: { ...before },
     };
     before[step] = COMPLETED;

@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "pgtally",
+  "title": "pgtally",
+  "description": "Counts usage events once each, holds customers to caps, sends alerts and prices the month, in your own Postgres",
+  "ability": {
+    "title": "Usage metering",
+    "sentence": "Counts what your customers use, stops them at a cap and prices the month."
+  },
+  "kind": "network",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/pgtally",
+    "docs": "https://github.com/anbturki/pgtally#readme"
+  },
+  "client": {
+    "package": "pgtally",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 15,
+    "database": "own",
+    "login": {
+      "actAs": []
+    }
+  },
+  "secrets": [
+    {
+      "name": "PGTALLY_ADMIN_KEY",
+      "description": "Manages meters, caps, prices and keys, and reads usage"
+    }
+  ],
+  "settings": [
+    {
+      "name": "PGTALLY_LATE_DAYS",
+      "description": "Days after a month ends that its events are still counted",
+      "default": "3"
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/pgtally",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:426cad463dba8c5e67bf59f4ca3d7e83d8ba3b947f9ea4027282f83233185877"
+    },
+    "port": {
+      "container": 3430,
+      "host": 3430
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "METERING_DATABASE_URL": "postgres://pgtally:${PGTALLY_DB_PASSWORD}@postgres:5432/pgtally",
+      "METERING_DATABASE_PLAINTEXT_HOSTS": "postgres",
+      "METERING_ADMIN_KEY": "${PGTALLY_ADMIN_KEY}",
+      "METERING_LATE_DAYS": "${PGTALLY_LATE_DAYS}"
+    },
+    "stopSeconds": 30
+  }
+}
