@@ -1,0 +1,81 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "rowpast",
+  "title": "rowpast",
+  "description": "History of the Postgres tables you choose, before and after each change and who made it, and an activity log",
+  "ability": {
+    "title": "History",
+    "sentence": "Shows who changed what, and puts an old version back."
+  },
+  "kind": "data",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/rowpast",
+    "docs": "https://github.com/anbturki/rowpast#readme"
+  },
+  "client": {
+    "package": "rowpast",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 16,
+    "database": "app",
+    "login": {
+      "schema": "history",
+      "actAs": []
+    },
+    "appLogin": {
+      "actAs": ["anon", "authenticated", "app"]
+    }
+  },
+  "uses": ["SECRET_KEY", "JWT_SECRET", "ALLOWED_ORIGINS"],
+  "secrets": [
+    {
+      "name": "ROWPAST_APP_KEY",
+      "description": "Reads all history, restores rows and writes activity. Keep it on your servers"
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/rowpast",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:cbe7c6f452cda3634c74bce1dbbf09bf0ab7c700be9995f352c366d4dfceb86c"
+    },
+    "port": {
+      "container": 3440,
+      "host": 3440
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "HISTORY_DATABASE_URL": "postgres://rowpast:${ROWPAST_DB_PASSWORD}@postgres:5432/app",
+      "HISTORY_WORKER_DATABASE_URL": "postgres://rowpast_app:${ROWPAST_APP_DB_PASSWORD}@postgres:5432/app",
+      "HISTORY_ADMIN_KEY": "${SECRET_KEY}",
+      "HISTORY_APP_KEYS": "${ROWPAST_APP_KEY}",
+      "HISTORY_JWT_SECRET": "${JWT_SECRET}",
+      "HISTORY_JWT_ALLOWED_ROLES": "authenticated",
+      "HISTORY_JWT_DEFAULT_ROLE": "authenticated",
+      "HISTORY_ANONYMOUS_ROLE": "anon",
+      "HISTORY_CORS_ORIGINS": "${ALLOWED_ORIGINS}"
+    },
+    "keySet": {
+      "omit": ["HISTORY_JWT_SECRET"],
+      "env": {
+        "HISTORY_JWKS_URL": "${KEY_SET_URL}",
+        "HISTORY_JWKS_ALLOW_HTTP": "true",
+        "HISTORY_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "HISTORY_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
+      }
+    }
+  },
+  "routes": [
+    {
+      "path": "/history",
+      "stripPrefix": true
+    }
+  ]
+}

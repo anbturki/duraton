@@ -9,7 +9,7 @@
     "sentence": "Every open screen changes at once."
   },
   "kind": "data",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "license": "Apache-2.0",
   "links": {
     "repository": "https://github.com/anbturki/pgchannel",
@@ -17,7 +17,7 @@
   },
   "client": {
     "package": "pgchannel",
-    "version": "0.1.0-alpha.2"
+    "version": "0.1.0-alpha.3"
   },
   "postgres": {
     "minimumVersion": 16,
@@ -50,8 +50,8 @@
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/pgchannel",
-      "tag": "0.1.0-alpha.2",
-      "digest": "sha256:c1f7fa6af0c75a2abb41e2cbc088fedb4db2308acbdff7f3111bc8f8bb4b08e1"
+      "tag": "0.1.0-alpha.3",
+      "digest": "sha256:380d8cc89b52da610d46203e95221aeb4d12bff7de0f8434ca009c35e1e46f9c"
     },
     "port": {
       "container": 8080,

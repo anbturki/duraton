@@ -5,11 +5,11 @@
     "": {
       "name": "notes-example",
       "dependencies": {
-        "durarun": "0.1.0-alpha.5",
+        "durarun": "0.1.0-alpha.6",
         "jose": "6.3.1",
         "pg": "8.23.1",
         "pgbucket": "0.1.0-alpha.4",
-        "pgchannel": "0.1.0-alpha.2",
+        "pgchannel": "0.1.0-alpha.3",
         "rowseek": "0.1.0-alpha.4",
       },
       "devDependencies": {
@@ -22,7 +22,7 @@
 
     "@types/pg": ["@types/pg@8.23.1", "", { "dependencies": { "@types/node": "*", "pg-protocol": "*", "pg-types": "^2.2.0" } }, "sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A=="],
 
-    "durarun": ["durarun@0.1.0-alpha.5", "", {}, "sha512-kpMBz4NIyruS+GBXIixgvavykXe+a2VTaO63JbjvYFpAHmBA0YzbkK94HtWcWdQgDj9/d2px/i3lYk+6bGeEig=="],
+    "durarun": ["durarun@0.1.0-alpha.6", "", {}, "sha512-o8wbEy0PKhZZ6jer/iTQdeHaI1Aa4Y0QMz230z4yLd/DGak0y79Fy4myXZCLnYE6f/qyu9aXw87ZUe1QOw+NOg=="],
 
     "jose": ["jose@6.3.1", "", {}, "sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg=="],
 
@@ -42,7 +42,7 @@
 
     "pgbucket": ["pgbucket@0.1.0-alpha.4", "", {}, "sha512-498yKFIoBRGj62fWLV3VeJWiYrn1ODQ1SeVN8QHWSgxnLqptI9i2SzSXxyIs6fukGA6cQcB93CIiZyTXgI6OKw=="],
 
-    "pgchannel": ["pgchannel@0.1.0-alpha.2", "", {}, "sha512-NjiKZJakY3QkEKD+hwxU4elduwZFgQWTs61G/7JLjr6djajXeViuuVWeYg2tiCZ4O9cmB6nLbidtXDnyy0zIQQ=="],
+    "pgchannel": ["pgchannel@0.1.0-alpha.3", "", {}, "sha512-JkKm/5pnhijteOcW/tOoPpTkIRXuZ1TIq4sIzVDjFHTUTxAPHqOipW5kYkE1s2UkT8qRM3500rm07NfqcRsIVw=="],
 
     "pgpass": ["pgpass@1.0.5", "", { "dependencies": { "split2": "^4.1.0" } }, "sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug=="],
 

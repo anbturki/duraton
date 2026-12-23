@@ -15,6 +15,7 @@ One JSON file describes a module. The exact rules are in the [JSON Schema](../re
 | `uses`                                     | Shared values it is given: `JWT_SECRET`, `PUBLISHABLE_KEY`, `SECRET_KEY`, `ALLOWED_ORIGINS`                                                            |
 | `secrets`                                  | Values made at random for this module: `name`, `description`, `prefix`, `bytes`, `encoding`                                                            |
 | `settings`                                 | Values a person may change: `name`, `description`, `default`, and `replaces`: earlier defaults a project is told to leave, for modules of this package |
+| `needs`                                    | Other modules it calls, for modules of this package, below                                                                                             |
 | `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat: it is tried again, up to 5 times, when it fails                 |
 | `tokens`                                   | For the module that signs people in, below                                                                                                             |
 | `service`                                  | The container, below                                                                                                                                   |
@@ -36,14 +37,14 @@ Names in `secrets` and `settings` start with the module's own: `ROWSEEK_`.
 | `extensions`         | `pg_trgm`                                                                                    |
 | `logicalReplication` | Sets `wal_level` to `logical`                                                                |
 
-If your module runs the user's own code, such as access rules and triggers, you can keep that code away from the module's own rights: ask for `appLogin`, run the code there, and leave `login.actAs` empty. The password of the second login is `<NAME>_APP_DB_PASSWORD`.
+If your module runs the user's own code, such as access rules and triggers, you can keep that code away from the module's own rights: ask for `appLogin`, run the code there, and leave `login.actAs` empty. The password of the second login is `<NAME>_APP_DB_PASSWORD`. When a later version leaves `appLogin` out, a project that updates ends that login: no password, no roles, no open sessions.
 
 ### `app` or `own`
 
-| Choose | When the module                            | Today                                                                 |
-| ------ | ------------------------------------------ | --------------------------------------------------------------------- |
-| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin                       |
-| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch, mailwicket, pgtally |
+| Choose | When the module                            | Today                                                                             |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin, rowpast                          |
+| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch, mailwicket, pgtally, agentporch |
 
 Both are on the project's one Postgres, so there is one server to run and back up. A module with a database of its own cannot clash with the user's tables or migrations, and its access rules cannot read them.
 
@@ -60,6 +61,7 @@ The database is at `postgres:5432`. In a name, a hyphen becomes an underscore fo
 | `env`         | Environment. A value may hold `${NAME}`, where `NAME` is in `uses` or is the module's own                                                                                       |
 | `volumes`     | Named volumes: `name` and `path`                                                                                                                                                |
 | `keySet`      | How `env` changes in a project with a sign-in module, below                                                                                                                     |
+| `folder`      | A folder of the project it may read, for modules of this package, below                                                                                                         |
 | `limits`      | The most it may use: `memoryMb` (up to 16384), `cpus` (up to 16) and `processes` (up to 4096). Give at least one                                                                |
 | `readOnly`    | Its files cannot be changed, but for its volumes and `/tmp`, which is in memory: `tmpMb`, up to 1024. It counts towards `memoryMb` and must be less. No volume may be at `/tmp` |
 | `stopSeconds` | How long a stop waits before Docker ends it, up to 120. 10 when left out                                                                                                        |
@@ -70,7 +72,7 @@ The database is at `postgres:5432`. In a name, a hyphen becomes an underscore fo
 | `command`     | `health.command`, a command in the image  |
 | `bun`, `wget` | That program in the image, calling `path` |
 
-`companions` take the same fields but `keySet`. A module's `setup` step has the `limits` and `readOnly` of `service`. No swap is used beyond `memoryMb`, and no program can be started directly from `/tmp`. To change a limit in your project, set `mem_limit` and `memswap_limit`, `cpu_quota` (100000 is one CPU, and not `cpus`) or `pids_limit` in `compose.override.yaml`.
+`companions` take the same fields but `keySet` and `folder`. A module's `setup` step has the `limits` and `readOnly` of `service`. No swap is used beyond `memoryMb`, and no program can be started directly from `/tmp`. To change a limit in your project, set `mem_limit` and `memswap_limit`, `cpu_quota` (100000 is one CPU, and not `cpus`) or `pids_limit` in `compose.override.yaml`.
 
 A module's containers run with no Linux capabilities and may not gain privileges. A module that needs one does not fit version 1.
 
@@ -81,6 +83,23 @@ A module's containers run with no Linux capabilities and may not gain privileges
 | `command`          | Arguments for the module's image                                                                                                                                                                                  |
 | `env`              | Names from `service.env` it is given                                                                                                                                                                              |
 | `adminUrlVariable` | Gives it a superuser URL of the `app` database, with `search_path` set to `pg_catalog, pg_temp`. People are warned when the module comes from another registry. Ask only when `postgres` cannot say what you need |
+
+## `needs` and `service.folder`
+
+Both work for modules of this package only. One from another registry that asks for them is refused.
+
+| `needs`  | What it is                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `module` | A module this one calls. `add` brings it along, this one starts after it, and `remove` refuses to take it away alone |
+| `values` | Names of that module in `.env`, such as `DURARUN_API_KEY`, which `service.env` may then hold                         |
+
+| `service.folder` | What it is                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `name`           | A folder at the project's root, for files the person writes                                                          |
+| `path`           | Where the container reads it. It cannot write there                                                                  |
+| `starter`        | The first file: `file`, its name, and `lines`. Written only when it is not there, and never changed or removed after |
+
+See [agentporch.json](../registry/modules/agentporch.json).
 
 ## `tokens` and `service.keySet`
 

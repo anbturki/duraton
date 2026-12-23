@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdir, readdir, stat, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import agentporch from "../registry/modules/agentporch.json";
 import rowseek from "../registry/modules/rowseek.json";
 import { newFolder, REPOSITORY, tool } from "./run";
 
@@ -118,6 +120,67 @@ test("a user's edit is shown and kept, and --overwrite replaces it", async () =>
   expect(replaced.code).toBe(0);
   expect(await caddyfile.text()).toContain("reverse_proxy durarun:4717");
   expect(await caddyfile.text()).not.toContain("# mine");
+});
+
+test("a module brings the one it needs, and the person's own folder is never touched", async () => {
+  const made = await project();
+  const added = await tool(made.folder, ["add", "agentporch", "--yes"]);
+  expect(added.output).toContain("durarun, so that one is added too");
+  const agents = made.file("agents/index.ts");
+  expect(await agents.text()).toContain("defineAgent");
+  await agents.write("// mine\n");
+
+  const alone = await tool(made.folder, ["remove", "durarun", "--yes"]);
+  expect(alone.code).toBe(1);
+  expect(alone.output).toContain("does not run without durarun");
+  const again = await tool(made.folder, ["add", "agentporch", "--yes"]);
+  expect(again.output).toContain("Nothing to change.");
+  const both = ["agentporch", "durarun"];
+  expect((await tool(made.folder, ["remove", ...both, "--yes"])).code).toBe(0);
+  expect(await agents.text()).toBe("// mine\n");
+
+  const { folder } = agentporch.service;
+  for (const [asked, extra] of [
+    ["the keys of another module", { needs: agentporch.needs }],
+    ["a folder of your project", { service: { ...foreign.service, folder } }],
+  ] as const) {
+    const url = serve("/asks.json", { ...foreign, ...extra });
+    const refused = await tool(made.folder, ["add", url, "--yes"]);
+    expect(refused.output).toContain(`Refused: x-finder asks for ${asked}`);
+  }
+});
+
+test("new SQL waits while a kept file runs the old image", async () => {
+  const made = await project();
+  const offer = async (tag: string, postgres: object) => {
+    const image = { ...foreign.service.image, tag };
+    const service = { ...foreign.service, image };
+    const manifest = { ...foreign, version: tag, service, postgres };
+    const url = serve("/finder.json", manifest);
+    const digest = createHash("sha256").update(JSON.stringify(manifest));
+    const trust = ["--trust", `sha256:${digest.digest("hex")}`];
+    return tool(made.folder, ["add", url, ...trust]);
+  };
+  const { appLogin: _, ...oneLogin } = foreign.postgres;
+  const compose = made.file("modules/x-finder/compose.yaml");
+  const sql = made.file("modules/x-finder/database.sql");
+  await offer("1.0.0", foreign.postgres);
+  const first = await sql.text();
+  await compose.write(`${await compose.text()}# mine\n`);
+
+  const held = await offer("2.0.0", oneLogin);
+  expect(held.output).toContain("Left as it was, for the image you kept");
+  expect(await sql.text()).toBe(first);
+
+  // Their own file, with the new image put in by hand.
+  await compose.write((await compose.text()).replace(":1.0.0@", ":2.0.0@"));
+  await offer("2.0.0", oneLogin);
+  expect(await sql.text()).toContain("nologin password null");
+  expect(await compose.text()).toContain("# mine");
+
+  await sql.delete();
+  await offer("3.0.0", oneLogin);
+  expect(await sql.exists()).toBe(true);
 });
 
 test("remove leaves the other modules and every secret", async () => {

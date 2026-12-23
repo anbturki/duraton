@@ -19,6 +19,12 @@ export const digestOf = (content: string | Uint8Array) =>
 const isMissing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
+/** A file where a folder is needed, or the other way round. */
+const isInTheWay = (error: unknown) =>
+  error instanceof Error &&
+  "code" in error &&
+  (error.code === "ENOTDIR" || error.code === "EISDIR");
+
 /** The absolute path, refused when it leaves the project or goes through a symbolic link. */
 async function insideProject(root: string, path: string): Promise<string> {
   const full = resolve(root, path);
@@ -39,6 +45,10 @@ async function insideProject(root: string, path: string): Promise<string> {
       }
     } catch (error) {
       if (isMissing(error)) break;
+      if (isInTheWay(error)) {
+        const file = relative(root, dirname(walked));
+        throw new Failure(`${file} is a file, and a folder is needed there`);
+      }
       throw error;
     }
   }
@@ -54,6 +64,9 @@ export async function readProjectFile(
     return await readFile(full, "utf8");
   } catch (error) {
     if (isMissing(error)) return null;
+    if (isInTheWay(error)) {
+      throw new Failure(`${path} is needed here, and it is a folder`);
+    }
     throw error;
   }
 }

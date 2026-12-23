@@ -12,20 +12,24 @@ This project is provided as is. There is no promised support, response time or r
 
 ## Modules
 
-| Module                                                 | What it does                                              | Address                 |
-| ------------------------------------------------------ | --------------------------------------------------------- | ----------------------- |
-| [pgchannel](https://github.com/anbturki/pgchannel)     | Realtime: channels, presence, row changes                 | `http://127.0.0.1:3832` |
-| [pgbucket](https://github.com/anbturki/pgbucket)       | File storage on an S3-compatible bucket                   | `http://127.0.0.1:3833` |
-| [rowseek](https://github.com/anbturki/rowseek)         | Search over your own tables                               | `http://127.0.0.1:3834` |
-| [durarun](https://github.com/anbturki/durarun)         | Durable workflows                                         | `http://127.0.0.1:3835` |
-| [rowdoor](https://github.com/anbturki/rowdoor)         | An HTTP API over your tables                              | `http://127.0.0.1:3851` |
-| [rowhook](https://github.com/anbturki/rowhook)         | Webhooks to your customers                                | `http://127.0.0.1:3981` |
-| [modelwicket](https://github.com/anbturki/modelwicket) | One endpoint for AI models, with keys and spending limits | `http://127.0.0.1:3880` |
-| [rowsignin](https://github.com/anbturki/rowsignin)     | Sign-in for one app, with its users in your Postgres      | `http://127.0.0.1:3840` |
-| [fnporch](https://github.com/anbturki/fnporch)         | Small functions, called over HTTP or on a schedule        | `http://127.0.0.1:3991` |
-| [mailwicket](https://github.com/anbturki/mailwicket)   | Email sending, with keys, limits and a suppression list   | `http://127.0.0.1:3860` |
-| [pgtally](https://github.com/anbturki/pgtally)         | Usage metering: counts, caps and a priced month           | `http://127.0.0.1:3430` |
-| [askseal](https://github.com/anbturki/askseal)         | Secrets for your programs, sealed in Postgres             | `http://127.0.0.1:3871` |
+| Module                                                 | What it does                                                       | Address                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------- |
+| [pgchannel](https://github.com/anbturki/pgchannel)     | Realtime: channels, presence, row changes                          | `http://127.0.0.1:3832` |
+| [pgbucket](https://github.com/anbturki/pgbucket)       | File storage on an S3-compatible bucket                            | `http://127.0.0.1:3833` |
+| [rowseek](https://github.com/anbturki/rowseek)         | Search over your own tables                                        | `http://127.0.0.1:3834` |
+| [durarun](https://github.com/anbturki/durarun)         | Durable workflows                                                  | `http://127.0.0.1:3835` |
+| [rowdoor](https://github.com/anbturki/rowdoor)         | An HTTP API over your tables                                       | `http://127.0.0.1:3851` |
+| [rowhook](https://github.com/anbturki/rowhook)         | Webhooks to your customers                                         | `http://127.0.0.1:3981` |
+| [modelwicket](https://github.com/anbturki/modelwicket) | One endpoint for AI models, with keys and spending limits          | `http://127.0.0.1:3880` |
+| [rowsignin](https://github.com/anbturki/rowsignin)     | Sign-in for one app, with its users in your Postgres               | `http://127.0.0.1:3840` |
+| [fnporch](https://github.com/anbturki/fnporch)         | Small functions, called over HTTP or on a schedule                 | `http://127.0.0.1:3991` |
+| [mailwicket](https://github.com/anbturki/mailwicket)   | Email sending, with keys, limits and a suppression list            | `http://127.0.0.1:3860` |
+| [pgtally](https://github.com/anbturki/pgtally)         | Usage metering: counts, caps and a priced month                    | `http://127.0.0.1:3430` |
+| [agentporch](https://github.com/anbturki/agentporch)   | AI agents in TypeScript, with approvals and limits. Brings durarun | `http://127.0.0.1:3741` |
+| [rowpast](https://github.com/anbturki/rowpast)         | History of your tables: who changed what                           | `http://127.0.0.1:3440` |
+| [askseal](https://github.com/anbturki/askseal)         | Secrets for your programs, sealed in Postgres                      | `http://127.0.0.1:3871` |
+
+Two more run beside a project, not in it: [shipnook](https://github.com/anbturki/shipnook) and [pgorchard](https://github.com/anbturki/pgorchard). [Why](docs/project.md#modules-that-stay-outside).
 
 ## Quickstart
 

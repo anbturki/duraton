@@ -1,8 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
-import { createHmac, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import index from "../registry/index.json";
+import rowseek from "../registry/modules/rowseek.json";
 import rowsignin from "../registry/modules/rowsignin.json";
 import { newFolder, REPOSITORY, run, tool } from "./run";
 
@@ -51,6 +53,11 @@ const ALONE = {
   pgtally: {
     url: "http://127.0.0.1:3430/v1/admin/meters",
     key: "PGTALLY_ADMIN_KEY",
+  },
+  rowpast: { url: "http://127.0.0.1:3440/v1/tables", key: "SECRET_KEY" },
+  agentporch: {
+    url: "http://127.0.0.1:3741/v1/runs",
+    key: "AGENTPORCH_APP_KEY",
   },
 } as const;
 
@@ -364,34 +371,111 @@ async function deployFunction(folder: string) {
   if (!deployed.ok) throw new Error(await deployed.text());
 }
 
+/** An agent whose one tool reads the notes as whoever asks. A script stands in for the model. */
+const AGENTS = `
+import { defineAgent, defineTool } from "agentporch/agent";
+import { z } from "zod";
+const read = defineTool({
+  name: "read",
+  description: "Reads the notes.",
+  input: z.object({}),
+  run: (_, { asCaller }) => asCaller((sql) => sql.query("select title from notes")),
+});
+const model = {
+  specificationVersion: "v4", provider: "demo", modelId: "demo", supportedUrls: {},
+  async doGenerate({ prompt }) {
+    const last = prompt.at(-1);
+    const content = last.role === "tool"
+      ? { type: "text", text: JSON.stringify(last.content[0].output) }
+      : { type: "tool-call", toolCallId: crypto.randomUUID(), toolName: "read", input: "{}" };
+    const usage = { inputTokens: { total: 9 }, outputTokens: { total: 9 } };
+    return { content: [content], finishReason: { unified: "stop" }, usage, warnings: [] };
+  },
+  doStream() { throw new Error("no stream"); },
+};
+export default [defineAgent({ name: "reader", access: "user", model, instructions: "Read.", tools: [read] })];
+`;
+
+/** What the agent says it read, for the person whose token this is. */
+async function askAgent(headers: Record<string, string>) {
+  const runs = `${ALONE.agentporch.url}`;
+  const started = await fetch(runs, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ agent: "reader", input: "What do I have?" }),
+  });
+  if (!started.ok) return { status: started.status, output: "" };
+  const { id } = await started.json();
+  const ended = await fetch(`${runs}/${id}?wait=25`, { headers });
+  const { output } = await ended.json();
+  return { status: started.status, output: String(output) };
+}
+
+/** History of the notes for their owners, from now on, and the agent above. */
+async function watchNotes(folder: string) {
+  const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+  const turnedOn = await fetch(`${ALONE.rowpast.url}/public/notes`, {
+    method: "PUT",
+    headers: {
+      authorization: `Bearer ${env.SECRET_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ userReads: true }),
+  });
+  if (!turnedOn.ok) throw new Error(await turnedOn.text());
+  await Bun.write(join(folder, "agents/index.ts"), AGENTS);
+  await expectDone(folder, ["docker", "compose", "restart", "agentporch"]);
+  await expectDone(folder, UP);
+}
+
 /** What each module that checks tokens answers to one, beside its publishable key. */
-async function answersTo(folder: string, token: string, id: string) {
+async function answersTo(
+  folder: string,
+  token: string,
+  id: string,
+  note: string,
+) {
   const env = parseEnv(await Bun.file(join(folder, ".env")).text());
   const key = env.PUBLISHABLE_KEY ?? "";
   const headers = { apikey: key, authorization: `Bearer ${token}` };
   const post = { method: "POST", headers };
   const json = { ...headers, "content-type": "application/json" };
-  const [rowdoor, rowhook, rowseek, pgbucket, fnporch, pgchannel] =
-    await Promise.all([
-      fetch("http://127.0.0.1:3851/rest/v1/notes?select=owner_id", { headers }),
-      fetch("http://127.0.0.1:3981/webhooks/v1/endpoints", { headers }),
-      fetch("http://127.0.0.1:3834/v1/indexes/notes/query", {
-        method: "POST",
-        headers: json,
-        body: JSON.stringify({ mode: "keyword", text: "lighthouse" }),
-      }),
-      fetch(
-        `http://127.0.0.1:3833/storage/v1/object/attachments/${id}/${crypto.randomUUID()}.txt`,
-        { ...post, body: new Blob(["hello"], { type: "text/plain" }) },
-      ),
-      fetch("http://127.0.0.1:3991/f/whoami", { headers }),
-      run(folder, ["bun", "-e", JOIN], {
-        TOKEN: token,
-        TOPIC: `notes:${id}`,
-        KEY: key,
-      }),
-    ]);
+  const [
+    rowdoor,
+    rowhook,
+    rowseek,
+    pgbucket,
+    fnporch,
+    rowpast,
+    agent,
+    pgchannel,
+  ] = await Promise.all([
+    fetch("http://127.0.0.1:3851/rest/v1/notes?select=owner_id", { headers }),
+    fetch("http://127.0.0.1:3981/webhooks/v1/endpoints", { headers }),
+    fetch("http://127.0.0.1:3834/v1/indexes/notes/query", {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ mode: "keyword", text: "lighthouse" }),
+    }),
+    fetch(
+      `http://127.0.0.1:3833/storage/v1/object/attachments/${id}/${crypto.randomUUID()}.txt`,
+      { ...post, body: new Blob(["hello"], { type: "text/plain" }) },
+    ),
+    fetch("http://127.0.0.1:3991/f/whoami", { headers }),
+    fetch("http://127.0.0.1:3440/v1/changes/query", {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ table: "notes", key: { id: note } }),
+    }),
+    askAgent(headers),
+    run(folder, ["bun", "-e", JOIN], {
+      TOKEN: token,
+      TOPIC: `notes:${id}`,
+      KEY: key,
+    }),
+  ]);
   const rows = rowdoor.ok ? await rowdoor.json() : [];
+  const changes = rowpast.ok ? (await rowpast.json()).data : [];
   return {
     statuses: {
       rowdoor: rowdoor.status,
@@ -399,7 +483,11 @@ async function answersTo(folder: string, token: string, id: string) {
       rowseek: rowseek.status,
       pgbucket: pgbucket.status,
       fnporch: fnporch.status,
+      rowpast: rowpast.status,
+      agentporch: agent.status,
     },
+    changes: changes.length,
+    agentRead: agent.output.includes("Lighthouse"),
     caller: fnporch.ok ? await fnporch.json() : null,
     channel: pgchannel.output.trim(),
     owners: rows.map((each: { owner_id: string }) => each.owner_id),
@@ -409,22 +497,27 @@ async function answersTo(folder: string, token: string, id: string) {
 /** One sign-in for every module that checks tokens, and nobody else's token. */
 async function expectOneSignIn(folder: string) {
   const { email, token, id } = await signUp(folder);
-  await psql(
-    folder,
-    new Blob([
-      `insert into public.notes (owner_id, title, body) values ('${id}', 'Lighthouse', 'Paint it');`,
-    ]),
-  );
+  await watchNotes(folder);
+  const inserted = await expectDone(folder, [
+    ...PSQL,
+    ...["-U", "postgres", "-d", "app", "-qAtc"],
+    `insert into public.notes (owner_id, title, body) values ('${id}', 'Lighthouse', 'Paint it') returning id`,
+  ]);
+  const note = inserted.trim();
   await deployFunction(folder);
   const accepted = await tokenFromClient(folder, email);
-  expect(await answersTo(folder, accepted, id)).toEqual({
+  expect(await answersTo(folder, accepted, id, note)).toEqual({
     statuses: {
       rowdoor: 200,
       rowhook: 200,
       rowseek: 200,
       pgbucket: 201,
       fnporch: 200,
+      rowpast: 200,
+      agentporch: 202,
     },
+    changes: 1,
+    agentRead: true,
     caller: { user: id, neighbour: "closed" },
     channel: "joined",
     owners: [id],
@@ -433,7 +526,7 @@ async function expectOneSignIn(folder: string) {
   const env = parseEnv(await Bun.file(join(folder, ".env")).text());
   const forgeries = forgeriesOf(token, env.JWT_SECRET ?? "");
   for (const [what, forged] of Object.entries(forgeries))
-    await expectRefused(folder, what, forged, id);
+    await expectRefused(folder, what, forged, id, note);
 
   const override = join(folder, "compose.override.yaml");
   for (const name of ["AUTH_JWT_ISSUER", "AUTH_JWT_AUDIENCE"]) {
@@ -447,11 +540,11 @@ async function expectOneSignIn(folder: string) {
       email,
       password: PASSWORD,
     });
-    await expectRefused(folder, name, session.access_token, id);
+    await expectRefused(folder, name, session.access_token, id, note);
   }
   await rm(override);
   await expectDone(folder, UP);
-  expect((await answersTo(folder, token, id)).channel).toBe("joined");
+  expect((await answersTo(folder, token, id, note)).channel).toBe("joined");
 }
 
 async function expectRefused(
@@ -459,8 +552,9 @@ async function expectRefused(
   what: string,
   token: string,
   id: string,
+  note: string,
 ) {
-  const { statuses, channel } = await answersTo(folder, token, id);
+  const { statuses, channel } = await answersTo(folder, token, id, note);
   expect({ what, channel, ...statuses }).toEqual({
     what,
     channel: "errored",
@@ -469,8 +563,57 @@ async function expectRefused(
     rowseek: 401,
     pgbucket: 401,
     fnporch: 401,
+    rowpast: 401,
+    agentporch: 401,
   });
 }
+
+test("a second login that a new version drops is ended", async () => {
+  const { folder } = await project();
+  const registry = join(folder, "registry");
+  const manifest = {
+    ...rowseek,
+    name: "x-finder",
+    service: { ...rowseek.service, keySet: undefined, env: {} },
+    routes: [],
+    postgres: { ...rowseek.postgres, login: { actAs: [] } },
+  };
+  const entry = index.modules.find(({ name }) => name === "rowseek");
+  await Bun.write(
+    join(registry, "index.json"),
+    JSON.stringify({
+      ...index,
+      modules: [
+        { ...entry, name: "x-finder", manifest: "modules/x-finder.json" },
+      ],
+    }),
+  );
+  const update = async (appLogin?: object) => {
+    const path = join(registry, "modules/x-finder.json");
+    const text = JSON.stringify({
+      ...manifest,
+      postgres: { ...manifest.postgres, appLogin },
+    });
+    await Bun.write(path, text);
+    const digest = `sha256:${createHash("sha256").update(text).digest("hex")}`;
+    const from = ["--registry", registry, "--trust", digest];
+    const added = await tool(folder, ["add", "x-finder", ...from]);
+    expect(added.output).toContain("Done.");
+    await expectDone(folder, [...UP, "postgres"]);
+    await expectDone(folder, ["docker", "compose", "up", "x-finder-database"]);
+  };
+  const signIn = async () => {
+    const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+    const url = `postgres://x_finder_app:${env.X_FINDER_APP_DB_PASSWORD}@postgres/app`;
+    return run(folder, [...PSQL, url, "-c", "set role app"]);
+  };
+  await update({ actAs: ["app"] });
+  expect((await signIn()).code).toBe(0);
+  await update();
+  expect((await signIn()).output).toContain("authentication failed");
+  await update({ actAs: ["app"] });
+  expect((await signIn()).code).toBe(0);
+});
 
 test("a project grows from one module to all, runs the example, and shrinks again", async () => {
   const { folder } = await project();

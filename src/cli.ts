@@ -5,9 +5,10 @@ import confirm from "@inquirer/confirm";
 import { Command } from "commander";
 import packageJson from "../package.json" with { type: "json" };
 import { isBuiltIn, planGateway, planInit, planModules } from "./commands.ts";
-import { GATEWAY, PRODUCT } from "./constants.ts";
-import { CHANGE, Draft } from "./draft.ts";
+import { BUILT_IN, COMPOSE_FILE, GATEWAY, PRODUCT } from "./constants.ts";
+import { CHANGE, Draft, imageIn } from "./draft.ts";
 import { Failure, visible } from "./failure.ts";
+import { readProjectFile } from "./project-files.ts";
 import { openBrowser } from "./setup/open-browser.ts";
 import { SetupProject, setupFolder } from "./setup/project.ts";
 import { serveSetup } from "./setup/server.ts";
@@ -104,7 +105,12 @@ async function carryOut(
     say("Nothing was written.");
     return false;
   }
-  await draft.apply(await keptPaths(draft, options));
+  const kept = await keptPaths(draft, options);
+  const held = draft.sqlOfOldImages(kept);
+  for (const path of held) {
+    say(`  Left as it was, for the image you kept: ${path}`);
+  }
+  await draft.apply(new Set([...kept, ...held]));
   say("Done.");
   return true;
 }
@@ -123,15 +129,15 @@ async function init(folder: string | undefined, options: WriteOptions) {
 async function add(names: readonly string[], options: AddOptions) {
   const draft = await Draft.open(await projectRoot());
   const registry = openRegistry(options.registry);
-  const added: LoadedManifest[] = [];
+  const chosen: LoadedManifest[] = [];
   for (const name of new Set(names)) {
     if (name === GATEWAY) {
       planGateway(draft);
       continue;
     }
-    added.push(await loadManifest(name, registry));
+    chosen.push(await loadManifest(name, registry));
   }
-  await planModules(draft, added);
+  const added = await planModules(draft, chosen);
   await draft.writeGateway();
   if (await carryOut(draft, options, added)) sayNext(added);
 }
@@ -148,23 +154,39 @@ async function remove(names: readonly string[], options: WriteOptions) {
   );
 }
 
+/** The image tag in the module's own file, which stays behind when the person kept their version of it. */
+async function tagInFile(root: string, name: string): Promise<string | null> {
+  const path = `modules/${name}/${COMPOSE_FILE}`;
+  const text = await readProjectFile(root, path);
+  if (text === null) return null;
+  const [, tag] = /:([\w.-]+)$/.exec(imageIn(text, name) ?? "") ?? [];
+  return tag ?? null;
+}
+
 async function list(options: {
   readonly registry?: string;
   readonly json?: boolean;
 }) {
-  const { modules } = (await Draft.open(await projectRoot())).state;
+  const root = await projectRoot();
+  const { modules } = (await Draft.open(root)).state;
   const index = await openRegistry(options.registry).index();
+  const rows = await Promise.all(
+    index.modules.map(async (each) => {
+      const installed = modules[each.name]?.version ?? null;
+      // Elsewhere, a tag need not be the version.
+      const isOurs = modules[each.name]?.source === BUILT_IN;
+      const runs = isOurs ? await tagInFile(root, each.name) : null;
+      return { ...each, installed, runs };
+    }),
+  );
   if (options.json) {
-    const rows = index.modules.map((each) => ({
-      ...each,
-      installed: modules[each.name]?.version ?? null,
-    }));
     say(JSON.stringify(rows, null, 2));
     return;
   }
-  for (const { name, kind, version, description } of index.modules) {
-    const installed = modules[name];
-    const mark = installed ? `added ${installed.version}` : "";
+  for (const { name, kind, version, description, installed, runs } of rows) {
+    const isKept = runs !== null && runs !== installed;
+    const kept = isKept ? `, but your compose.yaml runs ${runs}` : "";
+    const mark = installed ? `added ${installed}${kept}` : "";
     heading(`${name.padEnd(12)}${kind.padEnd(11)}${version.padEnd(16)}${mark}`);
     say(`  ${description}`);
   }

@@ -1,5 +1,6 @@
 import {
   ADMIN_SEARCH_PATH,
+  DATABASE_FILE,
   DATABASE_PLACE,
   DATABASE_ROLES,
   type DatabaseRole,
@@ -195,8 +196,33 @@ function loginSqlOf(login: Login): string[] {
   return lines;
 }
 
+/** Only a role this tool made: another module or the person may have one of that name. */
+const endLoginSqlOf = (name: string): string[] => [
+  "set client_min_messages = error;",
+  "do $$",
+  "begin",
+  `  if exists (select from pg_roles where rolname = '${name}' and shobj_description(oid, 'pg_authid') = '${LOGIN_COMMENT}') then`,
+  `    alter role ${name} nologin password null;`,
+  `    revoke ${DATABASE_ROLES.join(", ")}, app_connect from ${name};`,
+  "  end if;",
+  "end",
+  "$$;",
+  "reset client_min_messages;",
+  "select pg_terminate_backend(a.pid) from pg_stat_activity a join pg_roles r on r.oid = a.usesysid",
+  `where r.rolname = '${name}' and not r.rolcanlogin;`,
+];
+
+/** What a project has of an earlier version of a module. */
+export interface Leftovers {
+  /** A second login, which this version does not ask for. */
+  readonly appLogin: boolean;
+}
+
 /** The names in here passed the manifest's checks: lower-case letters, digits and underscores. */
-function databaseSqlOf(manifest: Manifest): string | null {
+function databaseSqlOf(
+  manifest: Manifest,
+  leftovers: Leftovers,
+): string | null {
   const { postgres } = manifest;
   if (!postgres?.login) return null;
   const login = loginOf(manifest.name);
@@ -225,6 +251,12 @@ function databaseSqlOf(manifest: Manifest): string | null {
         usesAppDatabase: true,
       }),
     );
+  } else if (leftovers.appLogin) {
+    lines.push(
+      "",
+      "-- An earlier version had a second login. This one does not, so its access ends.",
+      ...endLoginSqlOf(appLoginOf(manifest.name)),
+    );
   }
   if (isOwn) {
     lines.push(
@@ -246,7 +278,10 @@ function databaseSqlOf(manifest: Manifest): string | null {
   return `${lines.join("\n")}\n`;
 }
 
-export function moduleFiles(manifest: Manifest): ReadonlyMap<string, string> {
+export function moduleFiles(
+  manifest: Manifest,
+  leftovers: Leftovers = { appLogin: false },
+): ReadonlyMap<string, string> {
   const { name, postgres } = manifest;
   const files = new Map<string, string>();
   const services: Record<string, object> = {};
@@ -257,7 +292,7 @@ export function moduleFiles(manifest: Manifest): ReadonlyMap<string, string> {
     before[DATABASE_READY] = COMPLETED;
   }
 
-  const sql = databaseSqlOf(manifest);
+  const sql = databaseSqlOf(manifest, leftovers);
   if (sql !== null) {
     const step = serviceNameOf(name, "database");
     const passwords = [passwordVariableOf(name)];
@@ -269,8 +304,9 @@ export function moduleFiles(manifest: Manifest): ReadonlyMap<string, string> {
       depends_on: { ...before },
     };
     before[step] = COMPLETED;
-    files.set(`modules/${name}/database.sql`, sql);
+    files.set(`modules/${name}/${DATABASE_FILE}`, sql);
   }
+  for (const { module } of manifest.needs) before[module] = HEALTHY;
   const setup = setupStepOf(manifest, { ...before });
   if (setup) {
     const step = serviceNameOf(name, "setup");
@@ -286,8 +322,13 @@ export function moduleFiles(manifest: Manifest): ReadonlyMap<string, string> {
     );
     before[companion] = HEALTHY;
   }
+  const main = containerOf(manifest, manifest.service, portVariableOf(name));
+  const { folder } = manifest.service;
   services[name] = {
-    ...containerOf(manifest, manifest.service, portVariableOf(name)),
+    ...main,
+    volumes: folder
+      ? [...(main.volumes ?? []), `../../${folder.name}:${folder.path}:ro`]
+      : main.volumes,
     depends_on: Object.keys(before).length ? before : undefined,
   };
   for (const container of [manifest.service, ...manifest.companions]) {

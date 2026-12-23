@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "durarun": "0.1.0-alpha.5",
+    "durarun": "0.1.0-alpha.6",
     "jose": "6.3.1",
     "pg": "8.23.1",
     "pgbucket": "0.1.0-alpha.4",
-    "pgchannel": "0.1.0-alpha.2",
+    "pgchannel": "0.1.0-alpha.3",
     "rowseek": "0.1.0-alpha.4"
   },
   "devDependencies": {

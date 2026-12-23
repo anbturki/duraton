@@ -84,6 +84,7 @@ export const BUILT_IN = "built-in";
 
 export const STATE_FILE = "modules.json";
 export const ENV_FILE = ".env";
+export const DATABASE_FILE = "database.sql";
 export const COMPOSE_FILE = "compose.yaml";
 export const GITIGNORE_FILE = ".gitignore";
 export const LOCK_FILE = ".duraton.lock";

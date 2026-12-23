@@ -303,6 +303,38 @@
         "additionalProperties": false
       }
     },
+    "needs": {
+      "default": [],
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "values": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "description": "Names of that module in .env, which env may then hold"
+          }
+        },
+        "required": [
+          "module",
+          "values"
+        ],
+        "additionalProperties": false,
+        "description": "Another module this one calls. It is added too, and not removed while this one stays. For modules of this package"
+      }
+    },
     "setup": {
       "type": "object",
       "properties": {
@@ -638,6 +670,56 @@
           ],
           "additionalProperties": false,
           "description": "How env changes when the project has a sign-in module, so that this one checks its tokens against its public keys. For modules of this package"
+        },
+        "folder": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 30,
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+              "description": "At the project's root"
+            },
+            "path": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$",
+              "description": "Where the container reads it"
+            },
+            "starter": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9-]+\\.[a-z]+$"
+                },
+                "lines": {
+                  "minItems": 1,
+                  "maxItems": 80,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[ -~]*$"
+                  },
+                  "description": "Written once, when the file is not there"
+                }
+              },
+              "required": [
+                "file",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "name",
+            "path",
+            "starter"
+          ],
+          "additionalProperties": false,
+          "description": "A folder of the project that the container may read. It is the person's: nothing in it is replaced or removed. For modules of this package"
         }
       },
       "required": [

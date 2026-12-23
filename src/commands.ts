@@ -79,6 +79,9 @@ export function planGateway(draft: Draft): void {
   draft.state.gateway = true;
 }
 
+const ownerOf = ({ manifest, source }: LoadedManifest) =>
+  `${manifest.name} from ${source}`;
+
 /** Keeps a module from elsewhere to names no part of the project, now or later, can have. */
 function refuseBorrowedNames(loaded: LoadedManifest): void {
   const { name, postgres } = loaded.manifest;
@@ -86,6 +89,16 @@ function refuseBorrowedNames(loaded: LoadedManifest): void {
   if (loaded.manifest.tokens && !isBuiltIn(loaded)) {
     throw new Failure(
       `Refused: ${name} asks to sign the tokens other modules accept, which only a module of this package may do`,
+    );
+  }
+  if (loaded.manifest.needs.length && !isBuiltIn(loaded)) {
+    throw new Failure(
+      `Refused: ${name} asks for the keys of another module, which only a module of this package may do`,
+    );
+  }
+  if (loaded.manifest.service.folder && !isBuiltIn(loaded)) {
+    throw new Failure(
+      `Refused: ${name} asks for a folder of your project, which only a module of this package may do`,
     );
   }
   if (isBuiltIn(loaded)) {
@@ -106,8 +119,8 @@ function refuseBorrowedNames(loaded: LoadedManifest): void {
 }
 
 function claimVariables(draft: Draft, loaded: LoadedManifest): void {
-  const { manifest, source } = loaded;
-  const owner = `${manifest.name} from ${source}`;
+  const { manifest } = loaded;
+  const owner = ownerOf(loaded);
   const { owners } = draft.state;
   for (const name of ownVariablesOf(manifest)) {
     const earlier = Object.hasOwn(owners, name) ? owners[name] : undefined;
@@ -284,10 +297,8 @@ async function restoreSignIn(draft: Draft): Promise<void> {
 }
 
 async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
-  requireProject(draft);
   draft.start();
   const { source, digest } = loaded;
-  refuseBorrowedNames(loaded);
   const signIn = signInOf(draft);
   if (
     loaded.manifest.tokens &&
@@ -306,6 +317,7 @@ async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
   claimVariables(draft, loaded);
   planVariables(draft, manifest);
   adviseOnSettings(draft, loaded);
+  const isUpdate = Object.hasOwn(draft.state.modules, manifest.name);
   draft.state.modules[manifest.name] = {
     version: manifest.version,
     source,
@@ -315,8 +327,22 @@ async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
     routes: routesOf(manifest),
     tokens: tokensOf(manifest),
   };
-  await draft.write(moduleFiles(manifest));
+  const secondLogin = draft.state.owners[appPasswordVariableOf(manifest.name)];
+  await draft.write(
+    moduleFiles(manifest, { appLogin: secondLogin === ownerOf(loaded) }),
+  );
   draft.include(`modules/${manifest.name}/compose.yaml`);
+  const { folder } = manifest.service;
+  if (folder) {
+    const { file, lines } = folder.starter;
+    const path = `${folder.name}/${file}`;
+    const isMade = await draft.writeOnce(path, `${lines.join("\n")}\n`);
+    if (!isMade && !isUpdate) {
+      draft.notices.push(
+        `${path} is already here. ${manifest.name} will run it, with the keys it is given.`,
+      );
+    }
+  }
 }
 
 async function planRemove(draft: Draft, name: string): Promise<void> {
@@ -386,12 +412,55 @@ async function planTokenChecks(
   }
 }
 
-/** Everything one command changes in the list of modules. */
+/** The modules to add, with those they cannot run without. */
+async function withNeeded(
+  draft: Draft,
+  chosen: readonly LoadedManifest[],
+): Promise<LoadedManifest[]> {
+  const all = [...chosen];
+  // Grows while it is read, so what a needed module needs comes too.
+  for (const { manifest } of all) {
+    for (const { module } of manifest.needs) {
+      if (all.some((each) => each.manifest.name === module)) continue;
+      const needed = await loadManifest(module, openRegistry(undefined));
+      const { version } = needed.manifest;
+      const installed = draft.state.modules[module]?.version;
+      if (installed === undefined) {
+        draft.notices.push(
+          `${manifest.name} does not run without ${module}, so that one is added too.`,
+        );
+        all.push(needed);
+      } else if (installed !== version) {
+        draft.notices.push(
+          `${manifest.name} was tested with ${module} ${version}, and here is ${installed}. To update it too, name both.`,
+        );
+      }
+    }
+  }
+  return all;
+}
+
+async function refuseUnmetNeeds(draft: Draft): Promise<void> {
+  for (const [name, { manifest }] of await knownModules(draft)) {
+    const missing = manifest.needs.find(
+      ({ module }) => !Object.hasOwn(draft.state.modules, module),
+    );
+    if (!missing) continue;
+    throw new Failure(
+      `${name} does not run without ${missing.module}. Keep that one, or remove ${name} too.`,
+    );
+  }
+}
+
+/** Everything one command changes in the list of modules. Answers what it adds, which may be more than was chosen. */
 export async function planModules(
   draft: Draft,
-  added: readonly LoadedManifest[],
+  chosen: readonly LoadedManifest[],
   removed: readonly string[] = [],
-): Promise<void> {
+): Promise<readonly LoadedManifest[]> {
+  if (chosen.length) requireProject(draft);
+  for (const each of chosen) refuseBorrowedNames(each);
+  const added = await withNeeded(draft, chosen);
   const signInNow = () => JSON.stringify(signInOf(draft));
   const recorded = signInNow();
   await restoreSignIn(draft);
@@ -406,12 +475,15 @@ export async function planModules(
   const signIn = added.filter(({ manifest }) => manifest.tokens);
   const rest = added.filter(({ manifest }) => !manifest.tokens);
   for (const each of [...signIn, ...rest]) await planAdd(draft, each);
+  if (removed.length) await refuseUnmetNeeds(draft);
   const planned = signInNow();
-  if (planned === recorded && planned === restored) return;
-  await planTokenChecks(
-    draft,
-    added.map(({ manifest }) => manifest.name),
-  );
+  if (planned !== recorded || planned !== restored) {
+    await planTokenChecks(
+      draft,
+      added.map(({ manifest }) => manifest.name),
+    );
+  }
+  return added;
 }
 
 export const isBuiltIn = ({ source }: LoadedManifest) => source === BUILT_IN;

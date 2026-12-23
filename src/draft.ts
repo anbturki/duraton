@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import { isSeq, parseDocument, YAMLSeq } from "yaml";
 import {
   COMPOSE_FILE,
+  DATABASE_FILE,
   DEFAULT_PORTS,
   ENV_FILE,
   GITIGNORE_FILE,
@@ -65,6 +66,14 @@ function writtenForms(value: string): string[] {
   ]);
 }
 
+/** The image of the module's own service in its compose.yaml, without the digest. */
+export function imageIn(text: string, module: string): string | null {
+  const file = parseDocument(text);
+  if (file.errors.length) return null;
+  const image = file.getIn(["services", module, "image"]);
+  return typeof image === "string" ? (image.split("@")[0] ?? null) : null;
+}
+
 /** Everything one command would do to a project, worked out before anything is written. */
 export class Draft {
   readonly changes: FileChange[] = [];
@@ -75,6 +84,8 @@ export class Draft {
   readonly notices: string[] = [];
   /** Changed by the user while the tool's own version stayed the same. */
   readonly keptEdits: string[] = [];
+  /** Files that are the person's from the start: made when missing, and never looked at again. */
+  private readonly starters = new Map<string, string>();
 
   private constructor(
     readonly root: string,
@@ -185,6 +196,13 @@ export class Draft {
       const change = isEdited ? CHANGE.edited : CHANGE.update;
       this.changes.push({ path, change, before, after, offered });
     }
+  }
+
+  /** Whether it will be made. One that is there stays as it is. */
+  async writeOnce(path: string, text: string): Promise<boolean> {
+    if ((await readProjectFile(this.root, path)) !== null) return false;
+    this.starters.set(path, text);
+    return true;
   }
 
   async remove(prefix: string): Promise<void> {
@@ -335,6 +353,7 @@ export class Draft {
     };
     push(COMPOSE_FILE, this.composeBefore, this.composeText);
     push(GITIGNORE_FILE, this.gitignore, this.newGitignore);
+    for (const [path, text] of this.starters) push(path, null, text);
     return list;
   }
 
@@ -361,6 +380,7 @@ export class Draft {
       [COMPOSE_FILE, this.composeBefore],
       [GITIGNORE_FILE, this.gitignore],
     ]);
+    for (const path of this.starters.keys()) read.set(path, null);
     for (const { path, change, before } of this.changes)
       read.set(path, change === CHANGE.create ? null : before);
     for (const [path, before] of read) {
@@ -371,6 +391,24 @@ export class Draft {
     }
   }
 
+  /** New SQL of modules whose kept compose.yaml still runs another image: it could end a login that image uses. */
+  sqlOfOldImages(kept: ReadonlySet<string>): string[] {
+    return this.changes
+      .filter(({ change }) => change === CHANGE.edited)
+      .flatMap(({ path, before, after }) => {
+        const [, name] = /^modules\/([^/]+)\/compose\.yaml$/.exec(path) ?? [];
+        if (name === undefined || !kept.has(path)) return [];
+        if (imageIn(before, name) === imageIn(after, name)) return [];
+        return [`modules/${name}/${DATABASE_FILE}`];
+      })
+      .filter((path) =>
+        this.changes.some(
+          (each) => each.path === path && each.change !== CHANGE.create,
+        ),
+      );
+  }
+
+  /** `skipped` are the paths to leave alone. */
   async apply(skipped: ReadonlySet<string>): Promise<void> {
     const unlock = await lockProject(this.root, LOCK_FILE);
     try {

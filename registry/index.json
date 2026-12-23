@@ -4,6 +4,27 @@
   "name": "Backend modules",
   "modules": [
     {
+      "name": "agentporch",
+      "title": "agentporch",
+      "description": "AI agents you define in TypeScript, with approvals, hard limits and the rights of the user who asks",
+      "ability": {
+        "title": "AI agents",
+        "sentence": "Agents that use your data, and ask before they do something serious."
+      },
+      "kind": "compute",
+      "version": "0.1.0-alpha.2",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/agentporch",
+        "docs": "https://github.com/anbturki/agentporch#readme"
+      },
+      "client": {
+        "package": "agentporch",
+        "version": "0.1.0-alpha.2"
+      },
+      "manifest": "modules/agentporch.json"
+    },
+    {
       "name": "askseal",
       "title": "askseal",
       "description": "Versioned secrets sealed in Postgres, read with scoped keys, and a page where a person types a value a script asked for",
@@ -33,7 +54,7 @@
         "sentence": "Long work that finishes, even after a crash."
       },
       "kind": "compute",
-      "version": "0.1.0-alpha.5",
+      "version": "0.1.0-alpha.6",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/durarun",
@@ -41,7 +62,7 @@
       },
       "client": {
         "package": "durarun",
-        "version": "0.1.0-alpha.5"
+        "version": "0.1.0-alpha.6"
       },
       "manifest": "modules/durarun.json"
     },
@@ -138,7 +159,7 @@
         "sentence": "Every open screen changes at once."
       },
       "kind": "data",
-      "version": "0.1.0-alpha.2",
+      "version": "0.1.0-alpha.3",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/pgchannel",
@@ -146,7 +167,7 @@
       },
       "client": {
         "package": "pgchannel",
-        "version": "0.1.0-alpha.2"
+        "version": "0.1.0-alpha.3"
       },
       "manifest": "modules/pgchannel.json"
     },
@@ -212,6 +233,27 @@
         "version": "0.1.0-alpha.1"
       },
       "manifest": "modules/rowhook.json"
+    },
+    {
+      "name": "rowpast",
+      "title": "rowpast",
+      "description": "History of the Postgres tables you choose, before and after each change and who made it, and an activity log",
+      "ability": {
+        "title": "History",
+        "sentence": "Shows who changed what, and puts an old version back."
+      },
+      "kind": "data",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/rowpast",
+        "docs": "https://github.com/anbturki/rowpast#readme"
+      },
+      "client": {
+        "package": "rowpast",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/rowpast.json"
     },
     {
       "name": "rowseek",

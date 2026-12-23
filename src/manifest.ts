@@ -156,9 +156,36 @@ const keySet = z
     "How env changes when the project has a sign-in module, so that this one checks its tokens against its public keys. For modules of this package",
   );
 
+/** What a person writes themselves: code the module runs. */
+const folder = z
+  .strictObject({
+    name: name.describe("At the project's root"),
+    path: absolutePath.describe("Where the container reads it"),
+    starter: z.strictObject({
+      file: z
+        .string()
+        .regex(/^[a-z0-9-]+\.[a-z]+$/)
+        .max(60),
+      lines: z
+        .array(
+          z
+            .string()
+            .regex(/^[ -~]*$/)
+            .max(200),
+        )
+        .min(1)
+        .max(80)
+        .describe("Written once, when the file is not there"),
+    }),
+  })
+  .describe(
+    "A folder of the project that the container may read. It is the person's: nothing in it is replaced or removed. For modules of this package",
+  );
+
 const service = z.strictObject({
   ...containerFields,
   keySet: keySet.optional(),
+  folder: folder.optional(),
 });
 const companion = z.strictObject({ name, ...containerFields });
 
@@ -251,6 +278,19 @@ const tokens = z
     "For the module that signs people in: the others check its tokens in place of ones signed with JWT_SECRET. One in a project, and only from this package",
   );
 
+const need = z
+  .strictObject({
+    module: name,
+    values: z
+      .array(variable)
+      .min(1)
+      .max(5)
+      .describe("Names of that module in .env, which env may then hold"),
+  })
+  .describe(
+    "Another module this one calls. It is added too, and not removed while this one stays. For modules of this package",
+  );
+
 const ability = z
   .strictObject({ title: text(30), sentence: text(90) })
   .describe(
@@ -284,6 +324,7 @@ const shape = z.strictObject({
   uses: z.array(z.enum(SHARED_VALUES)).max(SHARED_VALUES.length).default([]),
   secrets: z.array(secret).max(20).default([]),
   settings: z.array(setting).max(50).default([]),
+  needs: z.array(need).max(3).default([]),
   setup: setup.optional(),
   tokens: tokens.optional(),
   service,
@@ -390,7 +431,17 @@ export const manifestSchema = shape.superRefine((manifest, context) => {
     refuse(["setup", "adminUrlVariable"], "needs `postgres`");
   }
 
-  const known = new Set<string>([...own, ...manifest.uses]);
+  for (const [at, { module, values }] of manifest.needs.entries()) {
+    const theirPrefix = variablePrefixOf(module);
+    if (values.every((each) => each.startsWith(theirPrefix))) continue;
+    refuse(["needs", at, "values"], `must start with ${theirPrefix}`);
+  }
+
+  const known = new Set<string>([
+    ...own,
+    ...manifest.uses,
+    ...manifest.needs.flatMap(({ values }) => values),
+  ]);
   const containers = [
     { at: ["service"], container: manifest.service },
     ...manifest.companions.map((container, index) => ({

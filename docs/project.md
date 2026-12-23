@@ -7,7 +7,7 @@
 | Name                    | Who sends it                                                                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- |
 | `PUBLISHABLE_KEY`       | Your app. Safe in a browser                                                                             |
-| `SECRET_KEY`            | Your servers only. No access rule binds it. For rowseek it is the admin key                             |
+| `SECRET_KEY`            | Your servers only. No access rule binds it. For rowseek and rowpast it is the admin key                 |
 | `DURARUN_API_KEY`       | Your servers and workers only. durarun has a key format of its own                                      |
 | `ASKSEAL_ADMIN_KEY`     | You, to manage secrets. It opens every one, so it is not the shared key. Programs get keys of their own |
 | `MODELWICKET_ADMIN_KEY` | You, to manage providers and limits. Programs get keys of their own                                     |
@@ -16,6 +16,9 @@
 | `MAILWICKET_ADMIN_KEY`  | You, to manage email providers and templates. Programs get keys of their own                            |
 | `PGTALLY_ADMIN_KEY`     | You, to manage meters, caps and prices. Programs get keys of their own                                  |
 | `ROWSIGNIN_ADMIN_KEY`   | Your servers only, to manage users                                                                      |
+| `AGENTPORCH_APP_KEY`    | Your servers only, to start agents for any user                                                         |
+| `AGENTPORCH_ADMIN_KEY`  | You, to see every run and decide every approval                                                         |
+| `ROWPAST_APP_KEY`       | Your servers only, to read all history, restore rows and write activity                                 |
 | `JWT_SECRET`            | Nobody. Your server signs users' tokens with it. Not used with rowsignin                                |
 
 `.env` is written once. The tool adds names to it and never changes or prints one. A variable of the same name in your shell takes its place in Compose, so keep these names out of your shell.
@@ -30,11 +33,11 @@ Your own sign-in makes it: a JSON Web Token signed with `JWT_SECRET` (HS256).
 | `exp`  | When it ends    |
 | `role` | `authenticated` |
 
-pgchannel, pgbucket, rowseek, rowdoor and rowhook accept the same token, and so does fnporch for functions deployed with `--access user`. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
+pgchannel, pgbucket, rowseek, rowdoor, rowhook, rowpast and agentporch accept the same token, and so does fnporch for functions deployed with `--access user`. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
 
 ### Or let rowsignin sign people in
 
-Add rowsignin, and there is no sign-in to write and no key to copy. The six modules then check its tokens against its public keys, and no longer take tokens signed with `JWT_SECRET`. The plan shows each file that changes. Remove rowsignin, and they go back to `JWT_SECRET`.
+Add rowsignin, and there is no sign-in to write and no key to copy. These modules then check its tokens against its public keys, and no longer take tokens signed with `JWT_SECRET`. The plan shows each file that changes. Remove rowsignin, and they go back to `JWT_SECRET`.
 
 | Before                          | With rowsignin                                                      |
 | ------------------------------- | ------------------------------------------------------------------- |
@@ -73,20 +76,21 @@ To act for a user in your server, open a transaction, then `set local role authe
 
 After adding a module, tell it about your tables:
 
-| Module    | What to do                                                                                                                                           |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| pgchannel | As `postgres`: `alter publication pgchannel add table public.notes`                                                                                  |
-| rowseek   | Create an index with `SECRET_KEY`. The table must belong to `app`                                                                                    |
-| pgbucket  | Create a bucket and its rules with `SECRET_KEY`                                                                                                      |
-| durarun   | Connect a worker with `DURARUN_API_KEY`                                                                                                              |
-| rowdoor   | Turn on row level security and grant each table to `authenticated`. A table without it is refused to users. A new table is there after a few seconds |
-| rowhook   | To send from SQL, as `postgres`: `grant usage on schema webhooks to app; grant execute on function webhooks.send to app`                             |
+| Module    | What to do                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pgchannel | As `postgres`: `alter publication pgchannel add table public.notes`                                                                                   |
+| rowseek   | Create an index with `SECRET_KEY`. The table must belong to `app`                                                                                     |
+| pgbucket  | Create a bucket and its rules with `SECRET_KEY`                                                                                                       |
+| durarun   | Connect a worker with `DURARUN_API_KEY`                                                                                                               |
+| rowdoor   | Turn on row level security and grant each table to `authenticated`. A table without it is refused to users. A new table is there after a few seconds  |
+| rowpast   | Turn history on for a table with `SECRET_KEY`: [how](https://github.com/anbturki/rowpast#quickstart). Users read none of it until you set `userReads` |
+| rowhook   | To send from SQL, as `postgres`: `grant usage on schema webhooks to app; grant execute on function webhooks.send to app`                              |
 
 With rowhook, any signed-in user may add endpoints, for events sent to their own `sub`.
 
 [schema.sql](../examples/notes/schema.sql) and [server.ts](../examples/notes/server.ts) show four of them.
 
-pgbucket, durarun, modelwicket, askseal, fnporch, mailwicket and pgtally keep their data in databases of their own, on the same Postgres.
+pgbucket, durarun, modelwicket, askseal, fnporch, mailwicket, pgtally and agentporch keep their data in databases of their own, on the same Postgres.
 
 When you run SQL as `postgres`, begin with `set search_path = pg_catalog, pg_temp;` and write `public.` before your own tables. Without it, a function made by `app` could run as the superuser.
 
@@ -104,6 +108,33 @@ FUNCTIONS_URL=http://127.0.0.1:3991 FUNCTIONS_ADMIN_KEY=$(grep ^FNPORCH_ADMIN_KE
 - **All functions together** may use 2.25 GB of memory and 2 CPUs.
 
 [More](https://github.com/anbturki/fnporch#readme).
+
+### Agents
+
+Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small agent in it. The folder is yours: the tool never changes or removes what is in it.
+
+1. Put your key at the model's provider in `.env` as `AGENTPORCH_MODEL_KEY`, then run `docker compose up -d --wait`.
+2. Ask the agent:
+
+   ```sh
+   curl -s http://127.0.0.1:3741/v1/runs -H "Authorization: Bearer $(grep ^AGENTPORCH_APP_KEY= .env | cut -d= -f2-)" -H "Content-Type: application/json" -d '{"agent":"helper","input":"What is a harbour?"}'
+   ```
+
+   The answer has an `id`. `GET /v1/runs/<id>?wait=20`, with the same key, gives the result.
+
+3. After a change in the folder: `docker compose restart agentporch`. It does not start with a file that is not right, and `docker compose logs agentporch` says why.
+
+- **The files run inside the server**, with its keys, and `DURARUN_API_KEY` is one of them. It opens all your workflows. Put only your own code there.
+- **`asCaller` reaches your tables as the user who asked**, so your row level security decides.
+- **For a model through modelwicket**, use the address `http://modelwicket:3880/v1`, and as `AGENTPORCH_MODEL_KEY` a key you made in modelwicket: [the code](https://github.com/anbturki/agentporch#with-a-real-model).
+- **durarun works on 8 runs at once.** For more, set `DURARUN_SCHEDULER_WORKERS` on `durarun` in `compose.override.yaml`.
+- **`remove durarun` is refused** while agentporch is here.
+
+### History
+
+- **rowpast has two logins.** The one that runs your access rules and triggers, `rowpast_app`, may act as `app`, which owns your tables. The other owns the history and has no rights on your tables.
+- **If a change cannot be recorded, the write fails.** That is what makes the history complete. Before you drop the schema `history`, turn history off for each table.
+- **`remove rowpast` leaves the triggers.** Changes are still recorded. Turn history off for each table first to end that.
 
 ### Email and usage
 
@@ -140,7 +171,7 @@ npx @duraton/cli@next add rowseek
 docker compose up -d --wait
 ```
 
-It shows what changes and asks. A file you edited stays, with its old image, unless you say yes to the new one. To keep your edits, change the `image` line yourself, tag and digest. `--overwrite` takes the new file and drops your edits. `list` shows the new version even when you kept the old file. The project's own files in `modules/core` come along, but not with `add gateway` alone.
+It shows what changes and asks. A file you edited stays, with its old image, unless you say yes to the new one. While a module's `compose.yaml` has the old image, its `database.sql` stays too. To keep your edits, change the `image` line yourself, tag and digest, then run `add` again. `--overwrite` takes the new file and drops your edits. When you kept an old file, `list` names the version it runs. The project's own files in `modules/core` come along, but not with `add gateway` alone.
 
 **rowseek 0.1.0-alpha.4 fixes a security bug in alpha.3.** Update it, then rebuild each index once, here `notes`: text that alpha.3 stored wrongly stays until then. If you run more than one rowseek server, rebuild only when all of them run alpha.4.
 
@@ -148,11 +179,14 @@ It shows what changes and asks. A file you edited stays, with its old image, unl
 curl -X POST http://127.0.0.1:3834/v1/indexes/notes/rebuild -H "Authorization: Bearer $(grep ^SECRET_KEY= .env | cut -d= -f2-)"
 ```
 
-A database that durarun 0.1.0-alpha.5 has opened cannot go back to 0.1.0-alpha.4. Back up the Postgres volume first. Runs that were held for `startAfter` or `throttle` start at the update: see [its changelog](https://github.com/anbturki/durarun/blob/main/CHANGELOG.md).
+**durarun goes one way.** A database that 0.1.0-alpha.6 has opened cannot go back to alpha.5, nor one that alpha.5 has opened to alpha.4. Stop the project and back up the Postgres volume before you update. What to know first, from [its changelog](https://github.com/anbturki/durarun/blob/main/CHANGELOG.md):
+
+- `initialDelayMs` and `maxDelayMs` in a workflow's `retry` were ignored before alpha.6 and now count. Check the values you set.
+- From alpha.4: runs that were held for `startAfter` or `throttle` start at the update.
 
 ## Remove a module
 
-`remove` takes away its files. The volumes, databases, logins and names in `.env` stay, so adding it again brings its data back. To end its access to Postgres too, run `alter role rowseek nologin` as `postgres`, with the module's name. Do the same when a new version of a module no longer has a login. A module that asks for a second login, as one from another registry may, has `<name>_app` too: end that one as well. Two modules name theirs differently: `pgchannel_login` and `pgchannel_feed`, and `rowhook_login`. Give those `login` again before you add the module back; the other modules do it themselves. `POSTGRES_WAL_LEVEL` stays too: pgchannel leaves a replication slot, and Postgres does not start with one below `logical`. To let go of pgchannel for good, drop the slot first.
+`remove` takes away its files. The volumes, databases, logins and names in `.env` stay, so adding it again brings its data back. To end its access to Postgres too, run `alter role rowseek nologin` as `postgres`, with the module's name. agentporch, rowpast and some modules from another registry have a second login, such as `rowpast_app`: end that one as well. When a new version of a module no longer has its second login, the update ends it for you. When it no longer has any login, end it yourself. Two modules name theirs differently: `pgchannel_login` and `pgchannel_feed`, and `rowhook_login`. Give those `login` again before you add the module back; the other modules do it themselves. `POSTGRES_WAL_LEVEL` stays too: pgchannel leaves a replication slot, and Postgres does not start with one below `logical`. To let go of pgchannel for good, drop the slot first.
 
 ## The gateway
 
@@ -167,6 +201,8 @@ A database that durarun 0.1.0-alpha.5 has opened cannot go back to 0.1.0-alpha.4
 | `/rest/v1`         | rowdoor                                        |
 | `/webhooks/v1`     | rowhook                                        |
 | `/auth`            | rowsignin                                      |
+| `/history`         | rowpast, with `/history` taken off             |
+| `/agents`          | agentporch, with `/agents` taken off           |
 | `/v1/feedback/ses` | mailwicket, for the reports of Amazon SES only |
 
 modelwicket, askseal and pgtally have no path here, nor has the sending side of mailwicket: your programs call them at their own ports, and the page of askseal needs an address of its own. fnporch has none either: a page that a function serves could read what the browser keeps for the address people sign in at. Online, give it a host name of its own.
@@ -175,12 +211,21 @@ The gateway is the one part that sits between your app and a module. Leave it ou
 
 Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC_URL`. Change them when your addresses change.
 
+## Modules that stay outside
+
+`add` does not know these two. Run each by its own quickstart.
+
+| Module                                                                                                     | Why it is not in a project                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [shipnook](https://github.com/anbturki/shipnook), which deploys your web apps                              | It controls Docker, which is the same as root on the machine, so one fault in it would open every module's data. It also makes containers and volumes that `docker compose down` does not know. Best on a machine of its own                                                                |
+| [pgorchard](https://github.com/anbturki/pgorchard), for database branches, reviewed migrations and backups | It expects one login to own everything in a database, and here several modules keep tables of their own in `app`. Its branches and restores then fail, or leave those tables out. Do not point it at a project's database: `promote` would put a copy in place without your users' accounts |
+
 ## Production
 
 What the tool writes is for your machine or one server.
 
 - Every port is bound to 127.0.0.1. Put a proxy with TLS in front, and set the public URLs in `.env`.
-- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook, modelwicket, fnporch, mailwicket and rowsignin sealed cannot be read again without the keys in `.env`.
+- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook, modelwicket, fnporch, mailwicket, agentporch and rowsignin sealed cannot be read again without the keys in `.env`.
 - To use a bucket at a cloud provider, set the `STORAGE_S3_*` values in `compose.override.yaml`.
 - With fnporch, put the server's public address in `FNPORCH_OUTBOUND_DENY`, such as `203.0.113.7/32`, and give functions a host name of their own. Let your proxy pass on `/f/` alone: whoever reaches `/v1/` with the admin key can run code on your server.
 - pgchannel runs as one server for each database.
