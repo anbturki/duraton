@@ -259,6 +259,17 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^[A-Za-z0-9_./:=@,+*-]*$"
+          },
+          "replaces": {
+            "default": [],
+            "description": "Earlier defaults that still work but should go. A project that has one is told, and its value stays",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[A-Za-z0-9_./:=@,+*-]*$"
+            }
           }
         },
         "required": [

@@ -3,6 +3,7 @@ import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import rowsignin from "../registry/modules/rowsignin.json";
 import { newFolder, REPOSITORY, run, tool } from "./run";
 
 const UP = ["docker", "compose", "up", "-d", "--wait"];
@@ -291,6 +292,25 @@ client.channel(TOPIC, { config: { private: true } }).subscribe((state) => {
 setTimeout(() => { console.log("no answer"); process.exit(); }, 10000);
 `;
 
+const SIGN_IN_AGAIN = `
+import { SignInClient } from "rowsignin";
+const auth = new SignInClient({ url: "http://127.0.0.1:3840" });
+await auth.signInWithPassword(process.env.EMAIL, process.env.PASSWORD);
+console.log(await auth.accessToken());
+`;
+
+/** A token from the npm client, as an app gets one. */
+async function tokenFromClient(folder: string, email: string) {
+  const { package: name, version } = rowsignin.client;
+  await expectDone(folder, ["bun", "add", "--exact", `${name}@${version}`]);
+  const { code, output } = await run(folder, ["bun", "-e", SIGN_IN_AGAIN], {
+    EMAIL: email,
+    PASSWORD,
+  });
+  if (code !== 0) throw new Error(output);
+  return output.trim();
+}
+
 /** What each module that checks tokens answers to one, beside its publishable key. */
 async function answersTo(folder: string, token: string, id: string) {
   const env = parseEnv(await Bun.file(join(folder, ".env")).text());
@@ -338,7 +358,8 @@ async function expectOneSignIn(folder: string) {
       `insert into public.notes (owner_id, title, body) values ('${id}', 'Lighthouse', 'Paint it');`,
     ]),
   );
-  const { statuses, channel, owners } = await answersTo(folder, token, id);
+  const accepted = await tokenFromClient(folder, email);
+  const { statuses, channel, owners } = await answersTo(folder, accepted, id);
   expect({ statuses, channel, owners }).toEqual({
     statuses: { rowdoor: 200, rowhook: 200, rowseek: 200, pgbucket: 201 },
     channel: "joined",

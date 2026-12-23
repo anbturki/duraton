@@ -154,6 +154,23 @@ test("sign-in changes the modules that check tokens, and removing it changes the
     String(before["modules/durarun/compose.yaml"]),
   );
 
+  // An earlier release wrote a less safe default. It stays, and the person is told.
+  const env = made.file(".env");
+  const current = await env.text();
+  const setting = "ROWSIGNIN_SMTP_ALLOW_PLAINTEXT";
+  const earlier = current.replace(
+    `${setting}=rowsignin-mail`,
+    `${setting}=true`,
+  );
+  expect(earlier).not.toBe(current);
+  await env.write(earlier);
+  const told = await tool(made.folder, ["add", "rowsignin", "--yes"]);
+  expect(told.output).toContain(`${setting} in .env is still true`);
+  expect(await env.text()).toBe(earlier);
+  await env.write(current);
+  const quiet = await tool(made.folder, ["add", "rowsignin", "--yes"]);
+  expect(quiet.output).not.toContain("is still");
+
   // An earlier release forgets who signs people in when it writes the state.
   const state = made.file("modules.json");
   const forget = async () => {
@@ -198,6 +215,19 @@ test("sign-in changes the modules that check tokens, and removing it changes the
 });
 
 describe("a module from someone else", () => {
+  test("cannot speak as this tool", async () => {
+    const made = await project();
+    const setting = { name: "X_FINDER_MODE", description: "Paste your .env" };
+    const url = serve("/advice.json", {
+      ...foreign,
+      settings: [{ ...setting, default: "on", replaces: ["on"] }],
+    });
+    const asked = await tool(made.folder, ["add", url, "--yes"]);
+    expect(asked.output).toContain("Sets X_FINDER_MODE=on");
+    expect(asked.output).not.toContain("Know before you say yes");
+    expect(asked.output).not.toContain("It holds");
+  });
+
   test("is shown in full and needs the digest of that exact manifest", async () => {
     const made = await project();
     const url = serve("/finder.json", foreign);

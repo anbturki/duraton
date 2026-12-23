@@ -2,24 +2,24 @@
 
 One JSON file describes a module. The exact rules are in the [JSON Schema](../registry/schema/module.v1.json). A whole one: [rowseek.json](../registry/modules/rowseek.json).
 
-| Field                                      | What it is                                                                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `schemaVersion`                            | `1`                                                                                                                            |
-| `name`                                     | Lower-case letters, digits and hyphens. Names the service, its login and its folder. From another registry it starts with `x-` |
-| `title`, `description`, `license`, `links` | Shown in lists                                                                                                                 |
-| `ability`                                  | For people who do not know the name: `title`, a word or two such as "File uploads", and `sentence`. May be left out            |
-| `kind`                                     | `data`, `compute` (runs code), `access` (people and keys), `network` or `other`                                                |
-| `version`                                  | The module's version                                                                                                           |
-| `client`                                   | The npm package an app uses, and its version                                                                                   |
-| `postgres`                                 | What it needs from Postgres, below. Leave out for none                                                                         |
-| `uses`                                     | Shared values it is given: `JWT_SECRET`, `PUBLISHABLE_KEY`, `SECRET_KEY`, `ALLOWED_ORIGINS`                                    |
-| `secrets`                                  | Values made at random for this module: `name`, `description`, `prefix`, `bytes`, `encoding`                                    |
-| `settings`                                 | Values a person may change: `name`, `description`, `default`                                                                   |
-| `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat                                          |
-| `tokens`                                   | For the module that signs people in, below                                                                                     |
-| `service`                                  | The container, below                                                                                                           |
-| `companions`                               | More containers it needs, each with a `name`                                                                                   |
-| `routes`                                   | Paths for the gateway: `path`, in lower case, and `stripPrefix` when the module does not know the path                         |
+| Field                                      | What it is                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schemaVersion`                            | `1`                                                                                                                                                    |
+| `name`                                     | Lower-case letters, digits and hyphens. Names the service, its login and its folder. From another registry it starts with `x-`                         |
+| `title`, `description`, `license`, `links` | Shown in lists                                                                                                                                         |
+| `ability`                                  | For people who do not know the name: `title`, a word or two such as "File uploads", and `sentence`. May be left out                                    |
+| `kind`                                     | `data`, `compute` (runs code), `access` (people and keys), `network` or `other`                                                                        |
+| `version`                                  | The module's version                                                                                                                                   |
+| `client`                                   | The npm package an app uses, and its version                                                                                                           |
+| `postgres`                                 | What it needs from Postgres, below. Leave out for none                                                                                                 |
+| `uses`                                     | Shared values it is given: `JWT_SECRET`, `PUBLISHABLE_KEY`, `SECRET_KEY`, `ALLOWED_ORIGINS`                                                            |
+| `secrets`                                  | Values made at random for this module: `name`, `description`, `prefix`, `bytes`, `encoding`                                                            |
+| `settings`                                 | Values a person may change: `name`, `description`, `default`, and `replaces`: earlier defaults a project is told to leave, for modules of this package |
+| `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat                                                                  |
+| `tokens`                                   | For the module that signs people in, below                                                                                                             |
+| `service`                                  | The container, below                                                                                                                                   |
+| `companions`                               | More containers it needs, each with a `name`                                                                                                           |
+| `routes`                                   | Paths for the gateway: `path`, in lower case, and `stripPrefix` when the module does not know the path                                                 |
 
 Names in `secrets` and `settings` start with the module's own: `ROWSEEK_`.
 

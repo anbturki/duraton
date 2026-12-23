@@ -38,7 +38,8 @@ Add rowsignin, and there is no sign-in to write and no key to copy. The five mod
 | Your server signs tokens        | rowsignin does. Your server checks them the same way as the modules |
 | A leaked `JWT_SECRET` signs any | The key that signs stays in rowsignin's own tables, sealed          |
 
-- **Emails are not sent yet.** They stay in a local mailbox at `http://127.0.0.1:3842`. Open it as `mail`, with `ROWSIGNIN_MAIL_PASSWORD`. Whoever reads it can sign in as anyone. Before real people sign up, set `ROWSIGNIN_SMTP_URL` and `ROWSIGNIN_EMAIL_FROM`, and set `ROWSIGNIN_SMTP_ALLOW_PLAINTEXT` to `false`.
+- **Emails are not sent yet.** They stay in a local mailbox at `http://127.0.0.1:3842`. Open it as `mail`, with `ROWSIGNIN_MAIL_PASSWORD`. Whoever reads it can sign in as anyone. Before real people sign up, set `ROWSIGNIN_SMTP_URL` and `ROWSIGNIN_EMAIL_FROM`.
+- **Email leaves unencrypted only to the servers in `ROWSIGNIN_SMTP_ALLOW_PLAINTEXT`**, at first the local mailbox alone. For a server outside the project, set it to `false`. A project made before has `true`, which allows every server: after you update, change it to `rowsignin-mail` while you use the local mailbox, or to `false` with your own mail server.
 - **Your app's address** goes in `ROWSIGNIN_REDIRECT_URLS`.
 - **`ROWSIGNIN_PUBLIC_URL` is in every token.** Change it when you change `ROWSIGNIN_PORT`, use the gateway or put it online, then run `docker compose up -d --wait`. Tokens made before stop working.
 - **After a sign-out** a token still works in the other modules until it ends, 10 minutes at most.

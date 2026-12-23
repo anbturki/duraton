@@ -94,6 +94,7 @@ async function carryOut(
   }
   if (draft.isEmpty) {
     say("Nothing to change.");
+    for (const notice of draft.notices) say(notice);
     return false;
   }
   sayPlan(draft);

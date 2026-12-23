@@ -181,13 +181,22 @@ const secret = z.strictObject({
     .describe("How the bytes are written. base64url has no padding"),
 });
 
+const settingValue = z
+  .string()
+  .regex(/^[A-Za-z0-9_./:=@,+*-]*$/)
+  .max(200);
+
 const setting = z.strictObject({
   name: variable,
   description: text(200),
-  default: z
-    .string()
-    .regex(/^[A-Za-z0-9_./:=@,+*-]*$/)
-    .max(200),
+  default: settingValue,
+  replaces: z
+    .array(settingValue)
+    .max(5)
+    .default([])
+    .describe(
+      "Earlier defaults that still work but should go. A project that has one is told, and its value stays",
+    ),
 });
 
 const route = z.strictObject({

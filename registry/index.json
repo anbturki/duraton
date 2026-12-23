@@ -180,7 +180,7 @@
         "sentence": "Lets people make an account and sign in to your app."
       },
       "kind": "access",
-      "version": "0.1.0-alpha.1",
+      "version": "0.1.0-alpha.2",
       "license": "Apache-2.0",
       "links": {
         "repository": "https://github.com/anbturki/rowsignin",
@@ -188,7 +188,7 @@
       },
       "client": {
         "package": "rowsignin",
-        "version": "0.1.0-alpha.1"
+        "version": "0.1.0-alpha.2"
       },
       "manifest": "modules/rowsignin.json"
     }

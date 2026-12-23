@@ -1,6 +1,7 @@
 import {
   BUILT_IN,
   COMPOSE_FILE,
+  ENV_FILE,
   FOREIGN_PREFIX,
   GATEWAY,
   SHARED_VALUES,
@@ -230,6 +231,19 @@ function planVariables(draft: Draft, manifest: Manifest): void {
   }
 }
 
+/** Only for modules of this package: a description from elsewhere would read as advice of this tool. */
+function adviseOnSettings(draft: Draft, loaded: LoadedManifest): void {
+  if (!isBuiltIn(loaded)) return;
+  const { name: moduleName, version, settings } = loaded.manifest;
+  for (const { name, description, default: value, replaces } of settings) {
+    const current = draft.value(name);
+    if (current === undefined || !replaces.includes(current)) continue;
+    draft.notices.push(
+      `${name} in ${ENV_FILE} is still ${current}, as an earlier version wrote it. It keeps working, but change it once ${moduleName} ${version} runs. New projects have ${value}. It holds: ${description}.`,
+    );
+  }
+}
+
 /** The module that signs people in, if the project has one. Never one from another registry, whatever the state says. */
 function signInOf(draft: Draft): InstalledTokens | undefined {
   return Object.values(draft.state.modules).find(
@@ -283,6 +297,7 @@ async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
   refuseClashes(draft, loaded);
   claimVariables(draft, loaded);
   planVariables(draft, manifest);
+  adviseOnSettings(draft, loaded);
   draft.state.modules[manifest.name] = {
     version: manifest.version,
     source,
