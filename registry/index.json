@@ -7,6 +7,10 @@
       "name": "askseal",
       "title": "askseal",
       "description": "Versioned secrets sealed in Postgres, read with scoped keys, and a page where a person types a value a script asked for",
+      "ability": {
+        "title": "Secrets",
+        "sentence": "Keeps API keys encrypted, and asks a person for one it lacks."
+      },
       "kind": "access",
       "version": "0.1.0-alpha.1",
       "license": "Apache-2.0",
@@ -24,6 +28,10 @@
       "name": "durarun",
       "title": "Durarun",
       "description": "Durable workflows: steps that run once and keep their result across retries and restarts",
+      "ability": {
+        "title": "Background jobs",
+        "sentence": "Long work that finishes, even after a crash."
+      },
       "kind": "compute",
       "version": "0.1.0-alpha.4",
       "license": "Apache-2.0",
@@ -41,6 +49,10 @@
       "name": "modelwicket",
       "title": "modelwicket",
       "description": "One endpoint for Anthropic and OpenAI-compatible models, with its own keys, spending limits and usage records",
+      "ability": {
+        "title": "AI models",
+        "sentence": "One address for AI models, with a spending limit for each key."
+      },
       "kind": "network",
       "version": "0.1.0-alpha.1",
       "license": "Apache-2.0",
@@ -58,6 +70,10 @@
       "name": "pgbucket",
       "title": "pgbucket",
       "description": "File storage on an S3-compatible bucket: buckets, access rules, signed links and resumable uploads",
+      "ability": {
+        "title": "File uploads",
+        "sentence": "Photos and documents, kept in your own S3 bucket."
+      },
       "kind": "data",
       "version": "0.1.0-alpha.2",
       "license": "Apache-2.0",
@@ -75,6 +91,10 @@
       "name": "pgchannel",
       "title": "pgchannel",
       "description": "Realtime for Postgres: channels, broadcast, presence and row changes, under your own row level security",
+      "ability": {
+        "title": "Live updates",
+        "sentence": "Every open screen changes at once."
+      },
       "kind": "data",
       "version": "0.1.0-alpha.2",
       "license": "Apache-2.0",
@@ -92,6 +112,10 @@
       "name": "rowdoor",
       "title": "rowdoor",
       "description": "An HTTP API over your Postgres tables, with keys, user tokens and guarded writes, under your own row level security",
+      "ability": {
+        "title": "Data API",
+        "sentence": "Reads and writes your tables over HTTP, with your access rules."
+      },
       "kind": "data",
       "version": "0.1.0-alpha.1",
       "license": "Apache-2.0",
@@ -109,6 +133,10 @@
       "name": "rowhook",
       "title": "rowhook",
       "description": "Webhooks to your customers: signed, retried, recorded, and sent from SQL in your own transaction",
+      "ability": {
+        "title": "Webhooks",
+        "sentence": "Tells your customers' servers what happened."
+      },
       "kind": "network",
       "version": "0.1.0-alpha.1",
       "license": "Apache-2.0",
@@ -126,6 +154,10 @@
       "name": "rowseek",
       "title": "rowseek",
       "description": "Search over the tables you already have in Postgres, answering each caller only the rows they may read",
+      "ability": {
+        "title": "Search",
+        "sentence": "Finds your data as people type."
+      },
       "kind": "data",
       "version": "0.1.0-alpha.2",
       "license": "Apache-2.0",

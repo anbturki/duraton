@@ -177,12 +177,19 @@ const route = z.strictObject({
   stripPrefix: z.boolean().default(false),
 });
 
+const ability = z
+  .strictObject({ title: text(30), sentence: text(90) })
+  .describe(
+    "What an app can do with it, for people who do not know the name: a word or two, and one short sentence",
+  );
+
 const shape = z.strictObject({
   $schema: z.string().max(300).optional(),
   schemaVersion: z.literal(SCHEMA_VERSION),
   name,
   title: text(60),
   description: text(200),
+  ability: ability.optional(),
   kind: z.enum(MODULE_KINDS),
   version,
   license: z
@@ -337,6 +344,7 @@ export const indexSchema = z.strictObject({
         name,
         title: text(60),
         description: text(200),
+        ability: ability.optional(),
         kind: z.enum(MODULE_KINDS),
         version,
         license: z.string().max(100),

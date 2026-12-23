@@ -21,11 +21,22 @@ export const say = (line = "") => {
 
 export const heading = (text: string) => say(styleText("bold", text));
 
-export function sayDiff({ path, before, after }: FileChange): void {
-  const patch = createTwoFilesPatch(path, path, before, after, "yours", "new", {
-    context: 2,
-  });
-  for (const line of visible(patch).split("\n").slice(1)) {
+export const diffOf = (
+  draft: Draft,
+  { path, before, after }: FileChange,
+): string[] =>
+  visible(
+    draft.hideSecrets(
+      createTwoFilesPatch(path, path, before, after, "yours", "new", {
+        context: 2,
+      }),
+    ),
+  )
+    .split("\n")
+    .slice(1);
+
+export function sayDiff(draft: Draft, change: FileChange): void {
+  for (const line of diffOf(draft, change)) {
     if (line.startsWith("+")) say(styleText("green", line));
     else if (line.startsWith("-")) say(styleText("red", line));
     else say(line);
@@ -113,7 +124,7 @@ export function sayPlan(draft: Draft): void {
     say(`  ${draft.keptVariables.join(", ")}`);
   }
   for (const change of files) {
-    if (change.change === CHANGE.update) sayDiff(change);
+    if (change.change === CHANGE.update) sayDiff(draft, change);
   }
 }
 

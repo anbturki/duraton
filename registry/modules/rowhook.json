@@ -4,6 +4,10 @@
   "name": "rowhook",
   "title": "rowhook",
   "description": "Webhooks to your customers: signed, retried, recorded, and sent from SQL in your own transaction",
+  "ability": {
+    "title": "Webhooks",
+    "sentence": "Tells your customers' servers what happened."
+  },
   "kind": "network",
   "version": "0.1.0-alpha.1",
   "license": "Apache-2.0",

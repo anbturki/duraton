@@ -4,6 +4,10 @@
   "name": "modelwicket",
   "title": "modelwicket",
   "description": "One endpoint for Anthropic and OpenAI-compatible models, with its own keys, spending limits and usage records",
+  "ability": {
+    "title": "AI models",
+    "sentence": "One address for AI models, with a spending limit for each key."
+  },
   "kind": "network",
   "version": "0.1.0-alpha.1",
   "license": "Apache-2.0",

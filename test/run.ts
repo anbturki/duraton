@@ -43,6 +43,37 @@ export const tool = (
   extra?: Readonly<Record<string, string>>,
 ) => run(folder, ["node", CLI, ...args], extra);
 
+/** Starts a command that goes on until it is stopped. */
+export function startTool(folder: string, args: readonly string[]) {
+  const child = Bun.spawn(["node", CLI, ...args], {
+    cwd: folder,
+    env: environment,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "inherit",
+  });
+  const reader = child.stdout.getReader();
+  const decoder = new TextDecoder();
+  let output = "";
+  return {
+    exited: child.exited,
+    output: () => output,
+    until: async (pattern: RegExp) => {
+      for (;;) {
+        const found = pattern.exec(output)?.[0];
+        if (found !== undefined && output.includes(`${found}\n`)) return found;
+        const { done, value } = await reader.read();
+        if (done) throw new Error(`It ended without ${pattern}: ${output}`);
+        output += decoder.decode(value, { stream: true });
+      }
+    },
+    stop: async () => {
+      child.kill();
+      await child.exited;
+    },
+  };
+}
+
 export async function newFolder() {
   const folder = await mkdtemp(join(tmpdir(), "modules-"));
   return {

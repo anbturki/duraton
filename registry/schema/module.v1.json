@@ -27,6 +27,29 @@
       "maxLength": 200,
       "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
     },
+    "ability": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "sentence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90,
+          "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+        }
+      },
+      "required": [
+        "title",
+        "sentence"
+      ],
+      "additionalProperties": false,
+      "description": "What an app can do with it, for people who do not know the name: a word or two, and one short sentence"
+    },
     "kind": {
       "type": "string",
       "enum": [

@@ -14,6 +14,9 @@ import {
 import { GATEWAY, PRODUCT } from "./constants.ts";
 import { CHANGE, Draft } from "./draft.ts";
 import { Failure, visible } from "./failure.ts";
+import { openBrowser } from "./setup/open-browser.ts";
+import { SetupProject, setupFolder } from "./setup/project.ts";
+import { serveSetup } from "./setup/server.ts";
 import {
   heading,
   say,
@@ -27,6 +30,9 @@ import { type LoadedManifest, loadManifest, openRegistry } from "./source.ts";
 
 const EXIT_REFUSED = 1;
 const EXIT_STOPPED = 130;
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+/** Node and this file. */
+const ARGUMENTS_BEFORE_COMMAND = 2;
 
 interface WriteOptions {
   readonly yes?: boolean;
@@ -66,15 +72,14 @@ async function keptPaths(
 ): Promise<Set<string>> {
   const kept = new Set<string>();
   for (const change of draft.changes) {
-    const isRemoval =
-      change.change === CHANGE.remove && draft.keptEdits.includes(change.path);
-    if (change.change !== CHANGE.edited && !isRemoval) continue;
+    if (!draft.isTheirs(change)) continue;
     heading(`You changed ${change.path}`);
-    sayDiff(change);
+    sayDiff(draft, change);
     if (options.overwrite) continue;
-    const message = isRemoval
-      ? "Delete your version?"
-      : "Replace your version with the new one?";
+    const message =
+      change.change === CHANGE.remove
+        ? "Delete your version?"
+        : "Replace your version with the new one?";
     const isReplaced =
       isInteractive() && (await confirm({ message, default: false }));
     if (isReplaced) continue;
@@ -171,9 +176,58 @@ async function list(options: {
   }
 }
 
+async function setup(
+  names: readonly string[],
+  options: { readonly folder?: string; readonly open: boolean },
+) {
+  const registry = openRegistry(undefined);
+  const chosen = [...new Set(names)];
+  for (const name of chosen) await loadManifest(name, registry);
+  const project = new SetupProject(await setupFolder(options.folder));
+  const { address, opened, closed } = await serveSetup({
+    project,
+    chosen,
+    tell: say,
+  });
+  const forget =
+    options.open && isInteractive() ? await openBrowser(address) : null;
+  if (forget) {
+    void opened.then(forget);
+    for (const signal of STOP_SIGNALS) {
+      process.once(signal, async () => {
+        await forget();
+        process.exit(EXIT_STOPPED);
+      });
+    }
+  }
+  say(forget ? "The page is open in your browser. If not, go to:" : "Go to:");
+  say(`  ${address}`);
+  say("It works once, on this machine only. Press Ctrl+C to stop.");
+  await closed;
+  await forget?.();
+  // Under Bun, a request that never ends would keep this alive.
+  process.exit();
+}
+
+// Windows looks for a program in the current folder before PATH, and a project could hold a docker.exe of its own.
+if (process.platform === "win32") {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
+
 const program = new Command(PRODUCT)
   .description(packageJson.description)
   .version(packageJson.version);
+
+program
+  .command("setup")
+  .description("Choose modules on a local page, check the files and start them")
+  .argument("[module...]", "modules to switch on at first")
+  .option(
+    "-f, --folder <folder>",
+    "default: this folder if it is empty or a project, or else my-backend in it",
+  )
+  .option("--no-open", "print the address and open no browser")
+  .action(setup);
 
 program
   .command("init")
@@ -213,7 +267,10 @@ program
   .action(remove);
 
 try {
-  await program.parseAsync();
+  const isBare = process.argv.length === ARGUMENTS_BEFORE_COMMAND;
+  await program.parseAsync(
+    isBare && isInteractive() ? [...process.argv, "setup"] : process.argv,
+  );
 } catch (error) {
   const isStopped = error instanceof Error && error.name === "ExitPromptError";
   if (isStopped) {

@@ -4,6 +4,10 @@
   "name": "durarun",
   "title": "Durarun",
   "description": "Durable workflows: steps that run once and keep their result across retries and restarts",
+  "ability": {
+    "title": "Background jobs",
+    "sentence": "Long work that finishes, even after a crash."
+  },
   "kind": "compute",
   "version": "0.1.0-alpha.4",
   "license": "Apache-2.0",
@@ -11,11 +15,16 @@
     "repository": "https://github.com/anbturki/durarun",
     "docs": "https://github.com/anbturki/durarun#readme"
   },
-  "client": { "package": "durarun", "version": "0.1.0-alpha.4" },
+  "client": {
+    "package": "durarun",
+    "version": "0.1.0-alpha.4"
+  },
   "postgres": {
     "minimumVersion": 18,
     "database": "own",
-    "login": { "actAs": [] }
+    "login": {
+      "actAs": []
+    }
   },
   "secrets": [
     {
@@ -41,7 +50,10 @@
       "tag": "0.1.0-alpha.4",
       "digest": "sha256:1f7804cf5ac13fe72d352f12bca90a1bdd6d5eb4a7d2705be6133aa528e68ad7"
     },
-    "port": { "container": 4717, "host": 3835 },
+    "port": {
+      "container": 4717,
+      "host": 3835
+    },
     "health": {
       "probe": "command",
       "path": "/readyz",
@@ -54,5 +66,9 @@
       "DURARUN_RETENTION_MAX_AGE_DAYS": "${DURARUN_RETENTION_DAYS}"
     }
   },
-  "routes": [{ "path": "/workflows/v1" }]
+  "routes": [
+    {
+      "path": "/workflows/v1"
+    }
+  ]
 }

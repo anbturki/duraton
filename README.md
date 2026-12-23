@@ -25,9 +25,15 @@ This project is provided as is. There is no promised support, response time or r
 
 ## Quickstart
 
-You need Node.js 22.13 or later and a current Docker with Compose. Tests run on Compose 5.8.
+You need Node.js 24 (or 22.13 and later, or 23.5 and later) or Bun, and a current Docker with Compose. Tests run on Compose 5.8. With Bun, write `bunx --bun` in place of `npx`.
 
-Make a project. It holds Postgres and nothing else.
+```sh
+npx @duraton/cli@next
+```
+
+A page opens on your machine. Switch on what your app needs, read the files, write them, and start them. [What the page may do](docs/setup.md).
+
+The same with commands. Make a project. It holds Postgres and nothing else.
 
 ```sh
 npx @duraton/cli@next init my-backend && cd my-backend
@@ -60,6 +66,7 @@ The [example app](examples/notes/README.md) uses four of them: a signed-in user 
 
 | Command              | What it does                                                   |
 | -------------------- | -------------------------------------------------------------- |
+| `setup [module...]`  | Opens the page. So does no command at all                      |
 | `init [folder]`      | Starts a project                                               |
 | `add <module...>`    | Adds modules, or brings them to the version this release knows |
 | `add gateway`        | Adds one address for the modules your app calls                |

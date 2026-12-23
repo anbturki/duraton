@@ -63,7 +63,7 @@ export async function planInit(draft: Draft): Promise<void> {
 }
 
 export function requireProject(draft: Draft): void {
-  if (!draft.isNew) return;
+  if (draft.hasProject) return;
   throw new Failure(`There is no ${STATE_FILE} here. Run init first.`);
 }
 
@@ -246,6 +246,7 @@ export async function planAdd(
 
 export async function planRemove(draft: Draft, name: string): Promise<void> {
   requireProject(draft);
+  draft.start();
   if (name === GATEWAY && draft.state.gateway) {
     draft.state.gateway = false;
   } else if (Object.hasOwn(draft.state.modules, name)) {

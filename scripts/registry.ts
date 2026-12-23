@@ -23,12 +23,22 @@ const modules = await Promise.all(
     if (file !== `${manifest.name}.json`) {
       throw new Error(`${file} describes ${manifest.name}`);
     }
-    const { name, title, description, kind, version, license, links, client } =
-      manifest;
+    const {
+      name,
+      title,
+      description,
+      ability,
+      kind,
+      version,
+      license,
+      links,
+      client,
+    } = manifest;
     return {
       name,
       title,
       description,
+      ability,
       kind,
       version,
       license,

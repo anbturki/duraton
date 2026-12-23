@@ -4,6 +4,10 @@
   "name": "rowseek",
   "title": "rowseek",
   "description": "Search over the tables you already have in Postgres, answering each caller only the rows they may read",
+  "ability": {
+    "title": "Search",
+    "sentence": "Finds your data as people type."
+  },
   "kind": "data",
   "version": "0.1.0-alpha.2",
   "license": "Apache-2.0",
@@ -11,7 +15,10 @@
     "repository": "https://github.com/anbturki/rowseek",
     "docs": "https://github.com/anbturki/rowseek#readme"
   },
-  "client": { "package": "rowseek", "version": "0.1.0-alpha.2" },
+  "client": {
+    "package": "rowseek",
+    "version": "0.1.0-alpha.2"
+  },
   "postgres": {
     "minimumVersion": 16,
     "database": "app",
@@ -28,8 +35,14 @@
       "tag": "0.1.0-alpha.2",
       "digest": "sha256:99cf18ff48b833f433499b35b012097ee832fc130104fea4ee329c1e00a7b09d"
     },
-    "port": { "container": 3971, "host": 3834 },
-    "health": { "probe": "image", "path": "/readyz" },
+    "port": {
+      "container": 3971,
+      "host": 3834
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
     "env": {
       "SEARCH_DATABASE_URL": "postgres://rowseek:${ROWSEEK_DB_PASSWORD}@postgres:5432/app",
       "SEARCH_ADMIN_KEY": "${SECRET_KEY}",
@@ -40,5 +53,10 @@
       "SEARCH_CORS_ORIGINS": "${ALLOWED_ORIGINS}"
     }
   },
-  "routes": [{ "path": "/search", "stripPrefix": true }]
+  "routes": [
+    {
+      "path": "/search",
+      "stripPrefix": true
+    }
+  ]
 }

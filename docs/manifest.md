@@ -7,6 +7,7 @@ One JSON file describes a module. The exact rules are in the [JSON Schema](../re
 | `schemaVersion`                            | `1`                                                                                                                            |
 | `name`                                     | Lower-case letters, digits and hyphens. Names the service, its login and its folder. From another registry it starts with `x-` |
 | `title`, `description`, `license`, `links` | Shown in lists                                                                                                                 |
+| `ability`                                  | For people who do not know the name: `title`, a word or two such as "File uploads", and `sentence`. May be left out            |
 | `kind`                                     | `data`, `compute` (runs code), `access` (people and keys), `network` or `other`                                                |
 | `version`                                  | The module's version                                                                                                           |
 | `client`                                   | The npm package an app uses, and its version                                                                                   |

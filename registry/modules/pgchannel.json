@@ -4,6 +4,10 @@
   "name": "pgchannel",
   "title": "pgchannel",
   "description": "Realtime for Postgres: channels, broadcast, presence and row changes, under your own row level security",
+  "ability": {
+    "title": "Live updates",
+    "sentence": "Every open screen changes at once."
+  },
   "kind": "data",
   "version": "0.1.0-alpha.2",
   "license": "Apache-2.0",
@@ -11,7 +15,10 @@
     "repository": "https://github.com/anbturki/pgchannel",
     "docs": "https://github.com/anbturki/pgchannel#readme"
   },
-  "client": { "package": "pgchannel", "version": "0.1.0-alpha.2" },
+  "client": {
+    "package": "pgchannel",
+    "version": "0.1.0-alpha.2"
+  },
   "postgres": {
     "minimumVersion": 16,
     "database": "app",
@@ -46,8 +53,14 @@
       "tag": "0.1.0-alpha.2",
       "digest": "sha256:c1f7fa6af0c75a2abb41e2cbc088fedb4db2308acbdff7f3111bc8f8bb4b08e1"
     },
-    "port": { "container": 8080, "host": 3832 },
-    "health": { "probe": "image", "path": "/readyz" },
+    "port": {
+      "container": 8080,
+      "host": 3832
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
     "env": {
       "PGCHANNEL_DATABASE_URL": "postgres://pgchannel_login:${PGCHANNEL_LOGIN_PASSWORD}@postgres:5432/app?sslmode=disable&options=-csearch_path%3Dpg_catalog%2Cpublic%2Cpg_temp",
       "PGCHANNEL_REPLICATION_URL": "postgres://pgchannel_feed:${PGCHANNEL_FEED_PASSWORD}@postgres:5432/app?sslmode=disable&options=-csearch_path%3Dpg_catalog%2Cpublic%2Cpg_temp",
@@ -58,5 +71,9 @@
       "PGCHANNEL_ALLOW_PUBLIC_CHANNELS": "${PGCHANNEL_PUBLIC_CHANNELS}"
     }
   },
-  "routes": [{ "path": "/realtime/v1" }]
+  "routes": [
+    {
+      "path": "/realtime/v1"
+    }
+  ]
 }

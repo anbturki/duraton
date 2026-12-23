@@ -8,6 +8,7 @@ export const MODULE_KINDS = [
   "network",
   "other",
 ] as const;
+export type ModuleKind = (typeof MODULE_KINDS)[number];
 
 /** How a container says it is ready. A manifest names one, and never writes the command. */
 export const HEALTH_PROBE = {

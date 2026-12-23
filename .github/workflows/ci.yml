@@ -39,6 +39,8 @@ jobs:
 
       - run: bun run lint
 
+      - run: shellcheck install.sh
+
       - run: bun run registry --check
 
       - run: bun run typecheck

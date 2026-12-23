@@ -6,11 +6,15 @@ import { problemsOf, version } from "./manifest.ts";
 const ownedPath = z
   .string()
   .regex(/^modules\/[a-z][a-z0-9-]*\/(compose\.yaml|database\.sql|Caddyfile)$/);
+/** What Compose takes as the name of a project. */
+export const PROJECT_NAME = /^[a-z0-9][a-z0-9_-]*$/;
 const plainName = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
 /** `files` holds the digest of what the tool last offered for each path: a file that differs from it holds the user's own edits. */
 const stateSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
+  /** The name Compose knows the project by, for when compose.yaml has to be written again. */
+  projectName: z.string().regex(PROJECT_NAME).optional(),
   gateway: z.boolean().default(false),
   modules: z.record(
     plainName,
@@ -58,5 +62,9 @@ export function parseState(text: string, path: string): ProjectState {
   throw new Failure(`${path} cannot be read:\n${problemsOf(parsed.error)}`);
 }
 
-export const stateText = (state: ProjectState) =>
-  `${JSON.stringify(state, null, 2)}\n`;
+/** Always in one order, so that a state that did not change is the same text. */
+export function stateText(state: ProjectState): string {
+  const { schemaVersion, projectName, ...rest } = state;
+  const ordered = { schemaVersion, projectName, ...rest };
+  return `${JSON.stringify(ordered, null, 2)}\n`;
+}

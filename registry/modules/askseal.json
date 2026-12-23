@@ -4,6 +4,10 @@
   "name": "askseal",
   "title": "askseal",
   "description": "Versioned secrets sealed in Postgres, read with scoped keys, and a page where a person types a value a script asked for",
+  "ability": {
+    "title": "Secrets",
+    "sentence": "Keeps API keys encrypted, and asks a person for one it lacks."
+  },
   "kind": "access",
   "version": "0.1.0-alpha.1",
   "license": "Apache-2.0",

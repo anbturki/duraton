@@ -4,6 +4,10 @@
   "name": "rowdoor",
   "title": "rowdoor",
   "description": "An HTTP API over your Postgres tables, with keys, user tokens and guarded writes, under your own row level security",
+  "ability": {
+    "title": "Data API",
+    "sentence": "Reads and writes your tables over HTTP, with your access rules."
+  },
   "kind": "data",
   "version": "0.1.0-alpha.1",
   "license": "Apache-2.0",

@@ -8,7 +8,7 @@ import {
   LOCK_FILE,
   STATE_FILE,
 } from "./constants.ts";
-import { appendLines, type EnvLine, valuesIn } from "./env-file.ts";
+import { appendLines, type EnvLine, randomHex, valuesIn } from "./env-file.ts";
 import { Failure } from "./failure.ts";
 import {
   digestOf,
@@ -20,6 +20,7 @@ import {
 import { coreFiles, gatewayFiles, HEADER } from "./render-core.ts";
 import {
   emptyState,
+  PROJECT_NAME,
   type ProjectState,
   parseState,
   stateText,
@@ -34,6 +35,13 @@ export const CHANGE = {
 } as const;
 export type Change = (typeof CHANGE)[keyof typeof CHANGE];
 
+/** A value this long is hidden whatever its name. */
+const SHORTEST_SECRET = 10;
+const SHORTEST_NAMED_SECRET = 4;
+const SECRET_NAME = /PASSWORD|SECRET|KEY|TOKEN/;
+/** Random bytes at the end of a new project's name. */
+const NAME_BYTES = 2;
+
 export interface FileChange {
   readonly path: string;
   readonly change: Change;
@@ -41,6 +49,20 @@ export interface FileChange {
   readonly after: string;
   /** The digest of the version offered before this one. */
   readonly offered?: string;
+}
+
+/** The ways a person may have written a value into a YAML file or a URL. */
+function writtenForms(value: string): string[] {
+  const parts = [value, ...value.split("\n")].filter(
+    (part) => part.length >= SHORTEST_NAMED_SECRET,
+  );
+  return parts.flatMap((part) => [
+    part,
+    part.replaceAll("$", "$$$$"),
+    JSON.stringify(part).slice(1, -1),
+    part.replaceAll("'", "''"),
+    encodeURIComponent(part),
+  ]);
 }
 
 /** Everything one command would do to a project, worked out before anything is written. */
@@ -86,6 +108,11 @@ export class Draft {
     return this.stateBefore === null;
   }
 
+  /** Whether there is a project, or this draft makes one. */
+  get hasProject(): boolean {
+    return !this.isNew || Object.keys(this.state.files).length > 0;
+  }
+
   start(): void {
     if (this.isNew && this.composeBefore !== null) {
       throw new Failure(
@@ -93,16 +120,25 @@ export class Draft {
       );
     }
     if (this.composeText === null) {
-      const name = basename(this.root)
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]+/g, "-")
-        .replace(/^[^a-z0-9]+/, "");
-      this.composeText = `# ${HEADER}\nname: ${JSON.stringify(name || "backend")}\n`;
+      this.state.projectName ??= this.newProjectName();
+      const name = JSON.stringify(this.state.projectName);
+      this.composeText = `# ${HEADER}\nname: ${name}\n`;
       const files = Object.keys(this.state.files);
       for (const path of files) {
         if (path.endsWith(`/${COMPOSE_FILE}`)) this.include(path);
       }
     }
+  }
+
+  /** Compose tells projects apart by name alone, so two folders of one name would share containers and volumes. */
+  private newProjectName(): string {
+    const folder = basename(this.root)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^[^a-z0-9]+/, "");
+    const name = folder || "backend";
+    // Projects of the first versions have the plain name, and their data is under it.
+    return this.isNew ? `${name}-${randomHex(NAME_BYTES)}` : name;
   }
 
   value(name: string): string | undefined {
@@ -179,22 +215,37 @@ export class Draft {
   }
 
   include(path: string): void {
-    this.editIncludes((items) => {
+    this.changeIncludes((items) => {
       if (!items.includes(path)) items.push(path);
       return items;
     });
   }
 
   exclude(path: string): void {
-    this.editIncludes((items) => items.filter((each) => each !== path));
+    this.changeIncludes((items) => items.filter((each) => each !== path));
+  }
+
+  private changeIncludes(edit: (paths: string[]) => string[]): void {
+    try {
+      this.editIncludes(edit);
+    } catch (error) {
+      if (error instanceof Failure) throw error;
+      // Not in the words of the parser, which quote the file.
+      throw new Failure(
+        `${COMPOSE_FILE} cannot be read. "docker compose config" says what is wrong with it.`,
+      );
+    }
   }
 
   /** Changes the list in the user's own file and leaves its comments and the rest as they are. */
   private editIncludes(edit: (paths: string[]) => string[]): void {
     const document = parseDocument(this.composeText ?? "");
-    if (document.errors.length) {
+    const [broken] = document.errors;
+    if (broken) {
+      // Only the place: the message quotes the line, which may hold a password.
+      const line = broken.linePos?.[0].line;
       throw new Failure(
-        `${COMPOSE_FILE} is not valid YAML: ${document.errors[0]?.message}`,
+        `${COMPOSE_FILE} is not valid YAML${line ? ` at line ${line}` : ""}`,
       );
     }
     const found = document.get("include");
@@ -219,6 +270,21 @@ export class Draft {
     ];
     if (!isSeq(found)) document.set("include", list);
     this.composeText = document.toString({ lineWidth: 0 });
+  }
+
+  /** The text without any value of `.env` that could be a secret. A person may have pasted one into a file of theirs. */
+  hideSecrets(text: string): string {
+    const all = { ...this.env };
+    for (const { name, value } of this.newVariables) all[name] = value;
+    return Object.entries(all)
+      .filter(
+        ([name, value]) =>
+          value.length >= SHORTEST_SECRET ||
+          (SECRET_NAME.test(name) && value.length >= SHORTEST_NAMED_SECRET),
+      )
+      .flatMap(([, value]) => writtenForms(value))
+      .sort((a, b) => b.length - a.length)
+      .reduce((left, value) => left.replaceAll(value, "(hidden)"), text);
   }
 
   /** The host ports of the project, by the variable that sets each. */
@@ -270,6 +336,12 @@ export class Draft {
     return list;
   }
 
+  /** Whether the person's own version would be lost, so they are asked about this file alone. */
+  isTheirs({ path, change }: FileChange): boolean {
+    if (change === CHANGE.edited) return true;
+    return change === CHANGE.remove && this.keptEdits.includes(path);
+  }
+
   get isEmpty(): boolean {
     const hasState = this.stateBefore === stateText(this.state);
     const count =
@@ -307,6 +379,13 @@ export class Draft {
     }
   }
 
+  /** The person may have renamed the project in their file. */
+  private rememberName(): void {
+    const name = parseDocument(this.composeText ?? "").get("name");
+    if (typeof name === "string" && PROJECT_NAME.test(name))
+      this.state.projectName = name;
+  }
+
   /** `.env` first: a compose file must never be there before the secrets it needs. */
   private async writeAll(skipped: ReadonlySet<string>): Promise<void> {
     if (this.newVariables.length) {
@@ -325,6 +404,7 @@ export class Draft {
       if (change === CHANGE.remove) await removeProjectFile(this.root, path);
       else await writeProjectFile(this.root, path, after, false);
     }
+    this.rememberName();
     await writeProjectFile(this.root, STATE_FILE, stateText(this.state), false);
   }
 }
