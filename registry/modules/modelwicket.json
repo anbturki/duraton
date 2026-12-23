@@ -1,0 +1,65 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "modelwicket",
+  "title": "modelwicket",
+  "description": "One endpoint for Anthropic and OpenAI-compatible models, with its own keys, spending limits and usage records",
+  "kind": "network",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/modelwicket",
+    "docs": "https://github.com/anbturki/modelwicket#readme"
+  },
+  "client": {
+    "package": "modelwicket",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 14,
+    "database": "own",
+    "login": {
+      "actAs": []
+    }
+  },
+  "secrets": [
+    {
+      "name": "MODELWICKET_ADMIN_KEY",
+      "description": "Manages providers, models, keys and usage"
+    },
+    {
+      "name": "MODELWICKET_ENCRYPTION_KEY",
+      "description": "Seals the providers' keys. Keep a copy",
+      "bytes": 32
+    }
+  ],
+  "settings": [
+    {
+      "name": "MODELWICKET_PRIVATE_ORIGINS",
+      "description": "Model servers on your own network, such as http://host.docker.internal:11434",
+      "default": ""
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/modelwicket",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:44ef30e97c69ba3c63e5c266ef445551e8c5cffdea35eab7b19792a3b4215f40"
+    },
+    "port": {
+      "container": 3880,
+      "host": 3880
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "MODELS_DATABASE_URL": "postgres://modelwicket:${MODELWICKET_DB_PASSWORD}@postgres:5432/modelwicket",
+      "MODELS_DATABASE_PLAINTEXT_HOSTS": "postgres",
+      "MODELS_ADMIN_KEY": "${MODELWICKET_ADMIN_KEY}",
+      "MODELS_ENCRYPTION_KEY": "${MODELWICKET_ENCRYPTION_KEY}",
+      "MODELS_PRIVATE_ORIGINS": "${MODELWICKET_PRIVATE_ORIGINS}"
+    }
+  }
+}

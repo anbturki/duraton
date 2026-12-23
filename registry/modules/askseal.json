@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "askseal",
+  "title": "askseal",
+  "description": "Versioned secrets sealed in Postgres, read with scoped keys, and a page where a person types a value a script asked for",
+  "kind": "access",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/askseal",
+    "docs": "https://github.com/anbturki/askseal#readme"
+  },
+  "client": {
+    "package": "askseal",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 14,
+    "database": "own",
+    "login": {
+      "actAs": []
+    }
+  },
+  "secrets": [
+    {
+      "name": "ASKSEAL_ADMIN_KEY",
+      "description": "Manages every secret and makes keys. Not for programs"
+    },
+    {
+      "name": "ASKSEAL_MASTER_KEY",
+      "description": "Seals every value. Keep a copy: without it nothing can be read again"
+    }
+  ],
+  "settings": [
+    {
+      "name": "ASKSEAL_PUBLIC_URL",
+      "description": "Where people open the page. Request links start with it",
+      "default": "http://127.0.0.1:3871"
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/askseal",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:25498454fb9ed4d331b8a52b6bb81b7bc00aa98dae74f0f07956ad9170eafb51"
+    },
+    "port": {
+      "container": 3871,
+      "host": 3871
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "SECRETS_DATABASE_URL": "postgres://askseal:${ASKSEAL_DB_PASSWORD}@postgres:5432/askseal",
+      "SECRETS_MASTER_KEY": "${ASKSEAL_MASTER_KEY}",
+      "SECRETS_ADMIN_KEY": "${ASKSEAL_ADMIN_KEY}",
+      "SECRETS_PUBLIC_URL": "${ASKSEAL_PUBLIC_URL}"
+    }
+  }
+}

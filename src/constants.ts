@@ -17,6 +17,9 @@ export const HEALTH_PROBE = {
   wget: "wget",
 } as const;
 
+export const SECRET_ENCODINGS = ["hex", "base64url"] as const;
+export type SecretEncoding = (typeof SECRET_ENCODINGS)[number];
+
 export const DATABASE_PLACE = { app: "app", own: "own" } as const;
 
 /** Postgres roles a module's login may act as. `app` owns the project's tables. */

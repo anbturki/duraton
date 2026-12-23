@@ -1,0 +1,75 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "rowhook",
+  "title": "rowhook",
+  "description": "Webhooks to your customers: signed, retried, recorded, and sent from SQL in your own transaction",
+  "kind": "network",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/rowhook",
+    "docs": "https://github.com/anbturki/rowhook#readme"
+  },
+  "client": {
+    "package": "rowhook",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 15,
+    "database": "app"
+  },
+  "uses": ["PUBLISHABLE_KEY", "SECRET_KEY", "JWT_SECRET", "ALLOWED_ORIGINS"],
+  "secrets": [
+    {
+      "name": "ROWHOOK_LOGIN_PASSWORD",
+      "description": "The server's own database login"
+    },
+    {
+      "name": "ROWHOOK_ENCRYPTION_KEY",
+      "description": "Seals signing secrets. Keep a copy: without it none can be read again",
+      "encoding": "base64url"
+    }
+  ],
+  "settings": [
+    {
+      "name": "ROWHOOK_ALLOW_HTTP",
+      "description": "true also delivers to http endpoint URLs",
+      "default": "false"
+    }
+  ],
+  "setup": {
+    "command": ["setup"],
+    "env": ["WEBHOOKS_DATABASE_URL"],
+    "adminUrlVariable": "WEBHOOKS_ADMIN_URL"
+  },
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/rowhook",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:4bcc61726b0e5deac791b25c27b52d6e44d9f82c155252cce1868318ba358793"
+    },
+    "port": {
+      "container": 8080,
+      "host": 3981
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "WEBHOOKS_DATABASE_URL": "postgres://rowhook_login:${ROWHOOK_LOGIN_PASSWORD}@postgres:5432/app?sslmode=disable",
+      "WEBHOOKS_PUBLISHABLE_KEYS": "${PUBLISHABLE_KEY}",
+      "WEBHOOKS_SECRET_KEYS": "${SECRET_KEY}",
+      "WEBHOOKS_JWT_SECRET": "${JWT_SECRET}",
+      "WEBHOOKS_ENCRYPTION_KEYS": "${ROWHOOK_ENCRYPTION_KEY}",
+      "WEBHOOKS_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
+      "WEBHOOKS_ALLOW_HTTP": "${ROWHOOK_ALLOW_HTTP}"
+    }
+  },
+  "routes": [
+    {
+      "path": "/webhooks/v1"
+    }
+  ]
+}

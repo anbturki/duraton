@@ -7,7 +7,7 @@ import {
   STATE_FILE,
 } from "./constants.ts";
 import type { Draft } from "./draft.ts";
-import { randomHex } from "./env-file.ts";
+import { randomHex, randomSecret } from "./env-file.ts";
 import { Failure } from "./failure.ts";
 import {
   type Manifest,
@@ -205,11 +205,11 @@ function planVariables(draft: Draft, manifest: Manifest): void {
       () => randomHex(SECRET_BYTES),
     );
   }
-  for (const { name, description, prefix, bytes } of manifest.secrets) {
+  for (const secret of manifest.secrets) {
     draft.variable(
-      name,
-      `${manifest.title}: ${description}`,
-      () => prefix + randomHex(bytes),
+      secret.name,
+      `${manifest.title}: ${secret.description}`,
+      () => secret.prefix + randomSecret(secret.bytes, secret.encoding),
     );
   }
   for (const setting of manifest.settings) {

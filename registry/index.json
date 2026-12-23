@@ -4,6 +4,23 @@
   "name": "Backend modules",
   "modules": [
     {
+      "name": "askseal",
+      "title": "askseal",
+      "description": "Versioned secrets sealed in Postgres, read with scoped keys, and a page where a person types a value a script asked for",
+      "kind": "access",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/askseal",
+        "docs": "https://github.com/anbturki/askseal#readme"
+      },
+      "client": {
+        "package": "askseal",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/askseal.json"
+    },
+    {
       "name": "durarun",
       "title": "Durarun",
       "description": "Durable workflows: steps that run once and keep their result across retries and restarts",
@@ -19,6 +36,23 @@
         "version": "0.1.0-alpha.4"
       },
       "manifest": "modules/durarun.json"
+    },
+    {
+      "name": "modelwicket",
+      "title": "modelwicket",
+      "description": "One endpoint for Anthropic and OpenAI-compatible models, with its own keys, spending limits and usage records",
+      "kind": "network",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/modelwicket",
+        "docs": "https://github.com/anbturki/modelwicket#readme"
+      },
+      "client": {
+        "package": "modelwicket",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/modelwicket.json"
     },
     {
       "name": "pgbucket",
@@ -53,6 +87,40 @@
         "version": "0.1.0-alpha.2"
       },
       "manifest": "modules/pgchannel.json"
+    },
+    {
+      "name": "rowdoor",
+      "title": "rowdoor",
+      "description": "An HTTP API over your Postgres tables, with keys, user tokens and guarded writes, under your own row level security",
+      "kind": "data",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/rowdoor",
+        "docs": "https://github.com/anbturki/rowdoor#readme"
+      },
+      "client": {
+        "package": "rowdoor",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/rowdoor.json"
+    },
+    {
+      "name": "rowhook",
+      "title": "rowhook",
+      "description": "Webhooks to your customers: signed, retried, recorded, and sent from SQL in your own transaction",
+      "kind": "network",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/rowhook",
+        "docs": "https://github.com/anbturki/rowhook#readme"
+      },
+      "client": {
+        "package": "rowhook",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/rowhook.json"
     },
     {
       "name": "rowseek",

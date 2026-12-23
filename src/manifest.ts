@@ -7,6 +7,7 @@ import {
   MODULE_KINDS,
   RESERVED_NAMES,
   SCHEMA_VERSION,
+  SECRET_ENCODINGS,
   SHARED_VALUES,
 } from "./constants.ts";
 
@@ -155,12 +156,11 @@ const secret = z.strictObject({
     .regex(/^[A-Za-z0-9_-]*$/)
     .max(20)
     .default(""),
-  bytes: z
-    .int()
-    .min(10)
-    .max(64)
-    .default(32)
-    .describe("Random bytes, written as hex"),
+  bytes: z.int().min(10).max(64).default(32).describe("How many random bytes"),
+  encoding: z
+    .enum(SECRET_ENCODINGS)
+    .default("hex")
+    .describe("How the bytes are written. base64url has no padding"),
 });
 
 const setting = z.strictObject({

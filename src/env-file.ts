@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { parseEnv } from "node:util";
+import type { SecretEncoding } from "./constants.ts";
 
 export interface EnvLine {
   readonly name: string;
@@ -24,4 +25,7 @@ export function appendLines(text: string, lines: readonly EnvLine[]): string {
   return start + added.join("");
 }
 
-export const randomHex = (bytes: number) => randomBytes(bytes).toString("hex");
+export const randomSecret = (bytes: number, encoding: SecretEncoding) =>
+  randomBytes(bytes).toString(encoding);
+
+export const randomHex = (bytes: number) => randomSecret(bytes, "hex");

@@ -2,7 +2,7 @@
 
 Duraton is a family of open source backend modules. Use one alone, or build a backend from several. One command adds a module to your project as Docker Compose files that you own.
 
-- **Start with one piece.** Realtime, storage, search or workflows, each complete by itself.
+- **Start with one piece.** Realtime, storage, search, workflows, webhooks and more, each complete by itself.
 - **Add more later.** They share one Postgres, one set of keys and one user token.
 - **Nothing in between.** The tool only writes files. It is not running when your app is, so it adds no delay, and a module you did not add costs nothing.
 
@@ -12,12 +12,16 @@ This project is provided as is. There is no promised support, response time or r
 
 ## Modules
 
-| Module                                             | What it does                              | Address                 |
-| -------------------------------------------------- | ----------------------------------------- | ----------------------- |
-| [durarun](https://github.com/anbturki/durarun)     | Durable workflows                         | `http://127.0.0.1:3835` |
-| [pgchannel](https://github.com/anbturki/pgchannel) | Realtime: channels, presence, row changes | `http://127.0.0.1:3832` |
-| [pgbucket](https://github.com/anbturki/pgbucket)   | File storage on an S3-compatible bucket   | `http://127.0.0.1:3833` |
-| [rowseek](https://github.com/anbturki/rowseek)     | Search over your own tables               | `http://127.0.0.1:3834` |
+| Module                                                 | What it does                                              | Address                 |
+| ------------------------------------------------------ | --------------------------------------------------------- | ----------------------- |
+| [pgchannel](https://github.com/anbturki/pgchannel)     | Realtime: channels, presence, row changes                 | `http://127.0.0.1:3832` |
+| [pgbucket](https://github.com/anbturki/pgbucket)       | File storage on an S3-compatible bucket                   | `http://127.0.0.1:3833` |
+| [rowseek](https://github.com/anbturki/rowseek)         | Search over your own tables                               | `http://127.0.0.1:3834` |
+| [durarun](https://github.com/anbturki/durarun)         | Durable workflows                                         | `http://127.0.0.1:3835` |
+| [rowdoor](https://github.com/anbturki/rowdoor)         | An HTTP API over your tables                              | `http://127.0.0.1:3851` |
+| [rowhook](https://github.com/anbturki/rowhook)         | Webhooks to your customers                                | `http://127.0.0.1:3981` |
+| [modelwicket](https://github.com/anbturki/modelwicket) | One endpoint for AI models, with keys and spending limits | `http://127.0.0.1:3880` |
+| [askseal](https://github.com/anbturki/askseal)         | Secrets for your programs, sealed in Postgres             | `http://127.0.0.1:3871` |
 
 ## Quickstart
 
@@ -29,7 +33,7 @@ Make a project. It holds Postgres and nothing else.
 npx @duraton/cli@next init my-backend && cd my-backend
 ```
 
-Add a module: `durarun`, `pgchannel`, `pgbucket` or `rowseek`. It lists what it will write, then asks.
+Add a module, by its name in the table above. It lists what it will write, then asks.
 
 ```sh
 npx @duraton/cli@next add pgchannel
@@ -41,14 +45,14 @@ Start it.
 docker compose up -d --wait
 ```
 
-Or add all four, with a gateway that gives them one address:
+Or add several, with a gateway that gives them one address:
 
 ```sh
 npx @duraton/cli@next add durarun pgchannel pgbucket rowseek gateway
 docker compose up -d --wait
 ```
 
-The [example app](examples/notes/README.md) uses all four: a signed-in user adds a note, sees it arrive live, uploads a file, finds the note by search and starts a workflow.
+The [example app](examples/notes/README.md) uses four of them: a signed-in user adds a note, sees it arrive live, uploads a file, finds the note by search and starts a workflow.
 
 `docker compose down -v` removes everything, your data too.
 
@@ -58,7 +62,7 @@ The [example app](examples/notes/README.md) uses all four: a signed-in user adds
 | -------------------- | -------------------------------------------------------------- |
 | `init [folder]`      | Starts a project                                               |
 | `add <module...>`    | Adds modules, or brings them to the version this release knows |
-| `add gateway`        | Adds one address for every module                              |
+| `add gateway`        | Adds one address for the modules your app calls                |
 | `list`               | Shows the modules and which you have                           |
 | `remove <module...>` | Removes modules and keeps their data                           |
 
@@ -94,7 +98,7 @@ bun install
 bun run lint
 bun run typecheck
 bun run test:command   # no containers
-bun run test           # every module alone, then all four with the example
+bun run test           # every module alone, then all of them with the example
 ```
 
 ## License

@@ -1,4 +1,4 @@
-# Notes: all four modules in one app
+# Notes: four modules in one app
 
 Alice signs in and gets one token. With it she adds a note, sees it arrive live, uploads a file, finds the note by search and starts a workflow. Another user finds none of it.
 

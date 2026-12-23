@@ -192,10 +192,19 @@
           },
           "bytes": {
             "default": 32,
-            "description": "Random bytes, written as hex",
+            "description": "How many random bytes",
             "type": "integer",
             "minimum": 10,
             "maximum": 64
+          },
+          "encoding": {
+            "default": "hex",
+            "description": "How the bytes are written. base64url has no padding",
+            "type": "string",
+            "enum": [
+              "hex",
+              "base64url"
+            ]
           }
         },
         "required": [

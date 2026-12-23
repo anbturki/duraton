@@ -8,6 +8,8 @@ const UP = ["docker", "compose", "up", "-d", "--wait"];
 const EXAMPLE = join(REPOSITORY, "examples/notes");
 const STARTED = "The app is at";
 const START_WAIT_MS = 120_000;
+/** rowdoor answers 404 for a new table until it has read the schema again. */
+const NEW_TABLE_WAIT_MS = 15_000;
 
 /** Each module's own address, called with its server key. */
 const ALONE = {
@@ -21,6 +23,19 @@ const ALONE = {
     key: "SECRET_KEY",
   },
   rowseek: { url: "http://127.0.0.1:3834/v1/indexes", key: "SECRET_KEY" },
+  rowdoor: { url: "http://127.0.0.1:3851/readyz", key: "SECRET_KEY" },
+  rowhook: {
+    url: "http://127.0.0.1:3981/webhooks/v1/events",
+    key: "SECRET_KEY",
+  },
+  modelwicket: {
+    url: "http://127.0.0.1:3880/v1/admin/providers",
+    key: "MODELWICKET_ADMIN_KEY",
+  },
+  askseal: {
+    url: "http://127.0.0.1:3871/v1/environments",
+    key: "ASKSEAL_ADMIN_KEY",
+  },
 } as const;
 
 let cleanUp = async () => {};
@@ -55,17 +70,44 @@ async function add(folder: string, ...names: string[]) {
   expect(added.output).toContain("Done.");
 }
 
+async function call(folder: string, url: string, key: string) {
+  const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+  const secret = env[key] ?? "";
+  return fetch(url, {
+    headers: { apikey: secret, authorization: `Bearer ${secret}` },
+  });
+}
+
 for (const [name, { url, key }] of Object.entries(ALONE)) {
   test(`${name} runs alone`, async () => {
-    const { folder, file } = await project();
+    const { folder } = await project();
     await add(folder, name);
     await expectDone(folder, UP);
-    const secret = parseEnv(await file(".env").text())[key] ?? "";
-    const answer = await fetch(url, {
-      headers: { apikey: secret, authorization: `Bearer ${secret}` },
-    });
-    expect(answer.status).toBe(200);
+    expect((await call(folder, url, key)).status).toBe(200);
   });
+}
+
+/** One call to each module, and one through the gateway that reads a table of the project. */
+async function useEveryModule(folder: string) {
+  await runExample(folder);
+  for (const { url, key } of Object.values(ALONE)) {
+    const { status } = await call(folder, url, key);
+    expect({ url, status }).toEqual({ url, status: 200 });
+  }
+  const read = () =>
+    call(
+      folder,
+      "http://127.0.0.1:3830/rest/v1/notes?select=title",
+      "SECRET_KEY",
+    );
+  const until = Date.now() + NEW_TABLE_WAIT_MS;
+  let notes = await read();
+  while (notes.status === 404 && Date.now() < until) {
+    await Bun.sleep(500);
+    notes = await read();
+  }
+  expect(notes.status).toBe(200);
+  expect(await notes.json()).not.toBeEmpty();
 }
 
 /** An access rule that calls a function which names its table without a schema, as people write them. */
@@ -146,7 +188,7 @@ async function expectPlantedFunctionsUnused(folder: string) {
     new Blob(["set session authorization rowseek; set role app;", PLANTED]),
   );
   await expectDone(folder, [...UP, "--force-recreate"]);
-  await runExample(folder);
+  await useEveryModule(folder);
   const superusers = await expectDone(folder, [
     ...PSQL,
     "-U",
@@ -164,11 +206,15 @@ async function expectPlantedFunctionsUnused(folder: string) {
   expect(log).not.toContain("PLANTED ran");
 }
 
-test("a project grows from one module to four, runs the example, and shrinks again", async () => {
+test("a project grows from one module to all, runs the example, and shrinks again", async () => {
   const { folder } = await project();
   await add(folder, "durarun");
   await expectDone(folder, UP);
-  await add(folder, "pgchannel", "pgbucket", "rowseek", "gateway");
+  await add(
+    folder,
+    ...Object.keys(ALONE).filter((name) => name !== "durarun"),
+    "gateway",
+  );
   await expectDone(folder, UP);
 
   await cp(EXAMPLE, folder, {
@@ -178,7 +224,7 @@ test("a project grows from one module to four, runs the example, and shrinks aga
   await expectDone(folder, ["bun", "install", "--frozen-lockfile"]);
   await psql(folder, Bun.file(join(folder, "schema.sql")));
   await psql(folder, new Blob([HELPER_RULE]));
-  await runExample(folder);
+  await useEveryModule(folder);
   await expectPlantedFunctionsUnused(folder);
 
   const removed = await tool(folder, ["remove", "pgchannel", "--yes"]);

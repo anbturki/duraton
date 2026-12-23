@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "rowdoor",
+  "title": "rowdoor",
+  "description": "An HTTP API over your Postgres tables, with keys, user tokens and guarded writes, under your own row level security",
+  "kind": "data",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/rowdoor",
+    "docs": "https://github.com/anbturki/rowdoor#readme"
+  },
+  "client": {
+    "package": "rowdoor",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 16,
+    "database": "app",
+    "login": {
+      "schema": "data_api",
+      "actAs": ["app", "anon", "authenticated"]
+    }
+  },
+  "uses": ["PUBLISHABLE_KEY", "SECRET_KEY", "JWT_SECRET", "ALLOWED_ORIGINS"],
+  "settings": [
+    {
+      "name": "ROWDOOR_OPEN_RELATIONS",
+      "description": "Tables and views served without row level security, such as public.countries",
+      "default": ""
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/rowdoor",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:12ee73a603aed6685bdfedeb5df19fe4f05722ca7818c9f9e702c467dfb2ab86"
+    },
+    "port": {
+      "container": 8080,
+      "host": 3851
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "DATA_API_DATABASE_URL": "postgres://rowdoor:${ROWDOOR_DB_PASSWORD}@postgres:5432/app?sslmode=disable",
+      "DATA_API_SECRET_ROLE": "app",
+      "DATA_API_PUBLISHABLE_KEYS": "${PUBLISHABLE_KEY}",
+      "DATA_API_SECRET_KEYS": "${SECRET_KEY}",
+      "DATA_API_JWT_SECRET": "${JWT_SECRET}",
+      "DATA_API_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
+      "DATA_API_OPEN_RELATIONS": "${ROWDOOR_OPEN_RELATIONS}"
+    }
+  },
+  "routes": [
+    {
+      "path": "/rest/v1"
+    }
+  ]
+}

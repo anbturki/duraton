@@ -4,12 +4,14 @@
 
 `.env` holds them. Each is made when the first module that needs it is added.
 
-| Name              | Who sends it                                                                |
-| ----------------- | --------------------------------------------------------------------------- |
-| `PUBLISHABLE_KEY` | Your app. Safe in a browser                                                 |
-| `SECRET_KEY`      | Your servers only. No access rule binds it. For rowseek it is the admin key |
-| `DURARUN_API_KEY` | Your servers and workers only. durarun has a key format of its own          |
-| `JWT_SECRET`      | Nobody. Your server signs users' tokens with it                             |
+| Name                    | Who sends it                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `PUBLISHABLE_KEY`       | Your app. Safe in a browser                                                                             |
+| `SECRET_KEY`            | Your servers only. No access rule binds it. For rowseek it is the admin key                             |
+| `DURARUN_API_KEY`       | Your servers and workers only. durarun has a key format of its own                                      |
+| `ASKSEAL_ADMIN_KEY`     | You, to manage secrets. It opens every one, so it is not the shared key. Programs get keys of their own |
+| `MODELWICKET_ADMIN_KEY` | You, to manage providers and limits. Programs get keys of their own                                     |
+| `JWT_SECRET`            | Nobody. Your server signs users' tokens with it                                                         |
 
 `.env` is written once. The tool adds names to it and never changes or prints one. A variable of the same name in your shell takes its place in Compose, so keep these names out of your shell.
 
@@ -23,9 +25,9 @@ Your own sign-in makes it: a JSON Web Token signed with `JWT_SECRET` (HS256).
 | `exp`  | When it ends    |
 | `role` | `authenticated` |
 
-pgchannel, pgbucket and rowseek accept the same token. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
+pgchannel, pgbucket, rowseek, rowdoor and rowhook accept the same token. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
 
-durarun knows no users. Your server checks the token, then starts the workflow: see [server.ts](../examples/notes/server.ts).
+durarun, modelwicket and askseal know no users. For durarun, your server checks the token, then starts the workflow: see [server.ts](../examples/notes/server.ts).
 
 ## Your tables
 
@@ -45,16 +47,20 @@ To act for a user in your server, open a transaction, then `set local role authe
 
 After adding a module, tell it about your tables:
 
-| Module    | What to do                                                          |
-| --------- | ------------------------------------------------------------------- |
-| pgchannel | As `postgres`: `alter publication pgchannel add table public.notes` |
-| rowseek   | Create an index with `SECRET_KEY`. The table must belong to `app`   |
-| pgbucket  | Create a bucket and its rules with `SECRET_KEY`                     |
-| durarun   | Connect a worker with `DURARUN_API_KEY`                             |
+| Module    | What to do                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pgchannel | As `postgres`: `alter publication pgchannel add table public.notes`                                                                                  |
+| rowseek   | Create an index with `SECRET_KEY`. The table must belong to `app`                                                                                    |
+| pgbucket  | Create a bucket and its rules with `SECRET_KEY`                                                                                                      |
+| durarun   | Connect a worker with `DURARUN_API_KEY`                                                                                                              |
+| rowdoor   | Turn on row level security and grant each table to `authenticated`. A table without it is refused to users. A new table is there after a few seconds |
+| rowhook   | To send from SQL, as `postgres`: `grant usage on schema webhooks to app; grant execute on function webhooks.send to app`                             |
 
-[schema.sql](../examples/notes/schema.sql) and [server.ts](../examples/notes/server.ts) show all four.
+With rowhook, any signed-in user may add endpoints, for events sent to their own `sub`.
 
-pgbucket and durarun keep their data in databases of their own, on the same Postgres.
+[schema.sql](../examples/notes/schema.sql) and [server.ts](../examples/notes/server.ts) show four of them.
+
+pgbucket, durarun, modelwicket and askseal keep their data in databases of their own, on the same Postgres.
 
 When you run SQL as `postgres`, begin with `set search_path = pg_catalog, pg_temp;` and write `public.` before your own tables. Without it, a function made by `app` could run as the superuser.
 
@@ -83,7 +89,7 @@ Run `add` again with a newer release of the tool. It shows what changes and asks
 
 ## Remove a module
 
-`remove` takes away its files. The volumes, databases, logins and names in `.env` stay, so adding it again brings its data back. To end its access to Postgres too, run `alter role rowseek nologin` as `postgres`, with the module's name. Do the same when a new version of a module no longer has a login. pgchannel has two logins: `pgchannel_login` and `pgchannel_feed`. Give those two `login` again before you add pgchannel back; the other modules do it themselves. `POSTGRES_WAL_LEVEL` stays too: pgchannel leaves a replication slot, and Postgres does not start with one below `logical`. To let go of pgchannel for good, drop the slot first.
+`remove` takes away its files. The volumes, databases, logins and names in `.env` stay, so adding it again brings its data back. To end its access to Postgres too, run `alter role rowseek nologin` as `postgres`, with the module's name. Do the same when a new version of a module no longer has a login. Two modules name theirs differently: `pgchannel_login` and `pgchannel_feed`, and `rowhook_login`. Give those `login` again before you add the module back; the other modules do it themselves. `POSTGRES_WAL_LEVEL` stays too: pgchannel leaves a replication slot, and Postgres does not start with one below `logical`. To let go of pgchannel for good, drop the slot first.
 
 ## The gateway
 
@@ -95,8 +101,12 @@ Run `add` again with a newer release of the tool. It shows what changes and asks
 | `/realtime/v1`  | pgchannel                         |
 | `/storage/v1`   | pgbucket                          |
 | `/search`       | rowseek, with `/search` taken off |
+| `/rest/v1`      | rowdoor                           |
+| `/webhooks/v1`  | rowhook                           |
 
-It is the one part that sits between your app and a module. Leave it out and each module answers at its own port.
+modelwicket and askseal have no path here: your programs call them at their own ports, and the page of askseal needs an address of its own.
+
+The gateway is the one part that sits between your app and a module. Leave it out and each module answers at its own port.
 
 Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC_URL`. Change them when your addresses change.
 
@@ -105,7 +115,7 @@ Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC
 What the tool writes is for your machine or one server.
 
 - Every port is bound to 127.0.0.1. Put a proxy with TLS in front, and set the public URLs in `.env`.
-- Back up the Postgres volume, the file volume and `.env`.
+- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook and modelwicket sealed cannot be read again without the keys in `.env`.
 - To use a bucket at a cloud provider, set the `STORAGE_S3_*` values in `compose.override.yaml`.
 - pgchannel runs as one server for each database.
 - Each module's own documentation lists its limits.
