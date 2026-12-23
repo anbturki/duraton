@@ -31,6 +31,19 @@ const stateSchema = z.object({
           upstream: z.string().regex(/^[a-z][a-z0-9-]*:\d+$/),
         }),
       ),
+      /** Only for the module that signs people in: what the others check its tokens with. */
+      tokens: z
+        .object({
+          host: plainName,
+          keySetUrl: z
+            .string()
+            .regex(/^http:\/\/[a-z][a-z0-9-]*:\d+(\/[A-Za-z0-9_.-]+)+$/),
+          issuer: z
+            .string()
+            .regex(/^([A-Za-z0-9_./:-]|\$\{[A-Z][A-Z0-9_]*\})+$/),
+          audience: z.string().regex(/^[A-Za-z0-9_./:-]+$/),
+        })
+        .optional(),
     }),
   ),
   files: z.record(ownedPath, z.string()),
@@ -40,6 +53,7 @@ const stateSchema = z.object({
 
 export type ProjectState = z.infer<typeof stateSchema>;
 export type InstalledModule = ProjectState["modules"][string];
+export type InstalledTokens = NonNullable<InstalledModule["tokens"]>;
 export type InstalledRoute = InstalledModule["routes"][number];
 
 export const emptyState = (): ProjectState => ({

@@ -57,6 +57,15 @@
       "DATA_API_JWT_SECRET": "${JWT_SECRET}",
       "DATA_API_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
       "DATA_API_OPEN_RELATIONS": "${ROWDOOR_OPEN_RELATIONS}"
+    },
+    "keySet": {
+      "omit": ["DATA_API_JWT_SECRET"],
+      "env": {
+        "DATA_API_JWT_JWKS_URL": "${KEY_SET_URL}",
+        "DATA_API_JWT_JWKS_ALLOW_HTTP": "true",
+        "DATA_API_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "DATA_API_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
+      }
     }
   },
   "routes": [

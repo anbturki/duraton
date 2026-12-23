@@ -11,7 +11,8 @@
 | `DURARUN_API_KEY`       | Your servers and workers only. durarun has a key format of its own                                      |
 | `ASKSEAL_ADMIN_KEY`     | You, to manage secrets. It opens every one, so it is not the shared key. Programs get keys of their own |
 | `MODELWICKET_ADMIN_KEY` | You, to manage providers and limits. Programs get keys of their own                                     |
-| `JWT_SECRET`            | Nobody. Your server signs users' tokens with it                                                         |
+| `ROWSIGNIN_ADMIN_KEY`   | Your servers only, to manage users                                                                      |
+| `JWT_SECRET`            | Nobody. Your server signs users' tokens with it. Not used with rowsignin                                |
 
 `.env` is written once. The tool adds names to it and never changes or prints one. A variable of the same name in your shell takes its place in Compose, so keep these names out of your shell.
 
@@ -26,6 +27,26 @@ Your own sign-in makes it: a JSON Web Token signed with `JWT_SECRET` (HS256).
 | `role` | `authenticated` |
 
 pgchannel, pgbucket, rowseek, rowdoor and rowhook accept the same token. Your row level security policies read it as `current_setting('request.jwt.claims', true)::jsonb ->> 'sub'`.
+
+### Or let rowsignin sign people in
+
+Add rowsignin, and there is no sign-in to write and no key to copy. The five modules then check its tokens against its public keys, and no longer take tokens signed with `JWT_SECRET`. The plan shows each file that changes. Remove rowsignin, and they go back to `JWT_SECRET`.
+
+| Before                          | With rowsignin                                                      |
+| ------------------------------- | ------------------------------------------------------------------- |
+| Each module holds `JWT_SECRET`  | Each reads the public keys at `rowsignin:3840`, inside the project  |
+| Your server signs tokens        | rowsignin does. Your server checks them the same way as the modules |
+| A leaked `JWT_SECRET` signs any | The key that signs stays in rowsignin's own tables, sealed          |
+
+- **Emails are not sent yet.** They stay in a local mailbox at `http://127.0.0.1:3842`. Open it as `mail`, with `ROWSIGNIN_MAIL_PASSWORD`. Whoever reads it can sign in as anyone. Before real people sign up, set `ROWSIGNIN_SMTP_URL` and `ROWSIGNIN_EMAIL_FROM`, and set `ROWSIGNIN_SMTP_ALLOW_PLAINTEXT` to `false`.
+- **Your app's address** goes in `ROWSIGNIN_REDIRECT_URLS`.
+- **`ROWSIGNIN_PUBLIC_URL` is in every token.** Change it when you change `ROWSIGNIN_PORT`, use the gateway or put it online, then run `docker compose up -d --wait`. Tokens made before stop working.
+- **After a sign-out** a token still works in the other modules until it ends, 10 minutes at most.
+- **`ROWSIGNIN_ADMIN_KEY` manages users** and can set anyone's password. `SECRET_KEY` cannot.
+- **Give containers of your own `cap_drop: [ALL]`.** The modules read the public keys over plain HTTP inside the project. Docker lets a container fake network addresses there unless you take that away.
+- A module from another registry cannot sign people in, and is not changed when rowsignin comes or goes.
+
+The [example app](../examples/notes/README.md) signs its own tokens, so run it without rowsignin.
 
 durarun, modelwicket and askseal know no users. For durarun, your server checks the token, then starts the workflow: see [server.ts](../examples/notes/server.ts).
 
@@ -103,6 +124,7 @@ Run `add` again with a newer release of the tool. It shows what changes and asks
 | `/search`       | rowseek, with `/search` taken off |
 | `/rest/v1`      | rowdoor                           |
 | `/webhooks/v1`  | rowhook                           |
+| `/auth`         | rowsignin                         |
 
 modelwicket and askseal have no path here: your programs call them at their own ports, and the page of askseal needs an address of its own.
 
@@ -115,7 +137,10 @@ Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC
 What the tool writes is for your machine or one server.
 
 - Every port is bound to 127.0.0.1. Put a proxy with TLS in front, and set the public URLs in `.env`.
-- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook and modelwicket sealed cannot be read again without the keys in `.env`.
+- Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook, modelwicket and rowsignin sealed cannot be read again without the keys in `.env`.
 - To use a bucket at a cloud provider, set the `STORAGE_S3_*` values in `compose.override.yaml`.
 - pgchannel runs as one server for each database.
+- rowsignin counts tries by the caller's address. Behind your own proxy, everyone has the proxy's address and shares one limit. Send `/auth` straight to rowsignin's port, and add the address it sees your proxy at to `ROWSIGNIN_TRUSTED_PROXIES`.
+- When a signing key of rowsignin leaks and you revoke it, the other modules may accept it for some minutes more. Restart them to end that at once.
+- The login `pgchannel_feed` can read every change in Postgres, rowsignin's tables too. People's emails are readable there; passwords, codes and keys are not.
 - Each module's own documentation lists its limits.

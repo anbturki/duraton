@@ -1,0 +1,143 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "rowsignin",
+  "title": "rowsignin",
+  "description": "Sign-in for one app, with its users in your own Postgres",
+  "ability": {
+    "title": "Sign-in",
+    "sentence": "Lets people make an account and sign in to your app."
+  },
+  "kind": "access",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/rowsignin",
+    "docs": "https://github.com/anbturki/rowsignin#readme"
+  },
+  "client": {
+    "package": "rowsignin",
+    "version": "0.1.0-alpha.1"
+  },
+  "postgres": {
+    "minimumVersion": 18,
+    "database": "app",
+    "login": {
+      "schema": "auth",
+      "actAs": []
+    }
+  },
+  "uses": ["ALLOWED_ORIGINS"],
+  "secrets": [
+    {
+      "name": "ROWSIGNIN_ADMIN_KEY",
+      "description": "Manages users, and can set anyone's password. Keep it on servers"
+    },
+    {
+      "name": "ROWSIGNIN_ENCRYPTION_KEY",
+      "description": "Seals signing keys and authenticator secrets. Keep a copy: without it none can be read again"
+    },
+    {
+      "name": "ROWSIGNIN_MAIL_PASSWORD",
+      "description": "Opens the local mailbox, as the user mail. Whoever can read it can sign in as anyone"
+    }
+  ],
+  "settings": [
+    {
+      "name": "ROWSIGNIN_APP_NAME",
+      "description": "your app's name, on pages and in emails",
+      "default": "Example"
+    },
+    {
+      "name": "ROWSIGNIN_PUBLIC_URL",
+      "description": "where people reach it. Its tokens carry this address",
+      "default": "http://127.0.0.1:3840"
+    },
+    {
+      "name": "ROWSIGNIN_REDIRECT_URLS",
+      "description": "addresses of your app people may be sent back to, split by commas",
+      "default": "http://localhost:3000/"
+    },
+    {
+      "name": "ROWSIGNIN_SMTP_URL",
+      "description": "your mail server. This one only keeps emails for you to read, at port 3842. When you change it, set ROWSIGNIN_SMTP_ALLOW_PLAINTEXT to false too",
+      "default": "smtp://rowsignin-mail:1025"
+    },
+    {
+      "name": "ROWSIGNIN_SMTP_ALLOW_PLAINTEXT",
+      "description": "true only for the mailbox inside this project. With another server, codes could travel unencrypted",
+      "default": "true"
+    },
+    {
+      "name": "ROWSIGNIN_EMAIL_FROM",
+      "description": "the sender",
+      "default": "auth@example.com"
+    },
+    {
+      "name": "ROWSIGNIN_TRUSTED_PROXIES",
+      "description": "proxies whose word on the caller's address counts, split by commas",
+      "default": "gateway"
+    }
+  ],
+  "tokens": {
+    "keySetPath": "/auth/v1/jwks.json",
+    "issuer": "${ROWSIGNIN_PUBLIC_URL}/auth/v1",
+    "audience": "authenticated"
+  },
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/rowsignin",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:5ce6ea8ef114736db44a8f17b72c98981d7266d6f4af7283bd26ccc18dd92088"
+    },
+    "port": {
+      "container": 3840,
+      "host": 3840
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "AUTH_PUBLIC_URL": "${ROWSIGNIN_PUBLIC_URL}",
+      "AUTH_JWT_ISSUER": "${ROWSIGNIN_PUBLIC_URL}/auth/v1",
+      "AUTH_JWT_AUDIENCE": "authenticated",
+      "AUTH_TRUSTED_PROXIES": "${ROWSIGNIN_TRUSTED_PROXIES}",
+      "AUTH_DATABASE_URL": "postgres://rowsignin:${ROWSIGNIN_DB_PASSWORD}@postgres:5432/app",
+      "AUTH_ENCRYPTION_KEY": "${ROWSIGNIN_ENCRYPTION_KEY}",
+      "AUTH_SECRET_KEY": "${ROWSIGNIN_ADMIN_KEY}",
+      "AUTH_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
+      "AUTH_APP_NAME": "${ROWSIGNIN_APP_NAME}",
+      "AUTH_REDIRECT_URLS": "${ROWSIGNIN_REDIRECT_URLS}",
+      "AUTH_SMTP_URL": "${ROWSIGNIN_SMTP_URL}",
+      "AUTH_SMTP_ALLOW_PLAINTEXT": "${ROWSIGNIN_SMTP_ALLOW_PLAINTEXT}",
+      "AUTH_EMAIL_FROM": "${ROWSIGNIN_EMAIL_FROM}"
+    }
+  },
+  "companions": [
+    {
+      "name": "mail",
+      "image": {
+        "repository": "docker.io/axllent/mailpit",
+        "tag": "v1.33.0",
+        "digest": "sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231"
+      },
+      "port": {
+        "container": 8025,
+        "host": 3842
+      },
+      "health": {
+        "probe": "image",
+        "path": "/readyz"
+      },
+      "env": {
+        "MP_UI_AUTH": "mail:${ROWSIGNIN_MAIL_PASSWORD}"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "path": "/auth"
+    }
+  ]
+}

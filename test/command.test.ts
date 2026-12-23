@@ -54,6 +54,7 @@ const foreign = {
   title: "Finder",
   service: {
     ...rowseek.service,
+    keySet: undefined,
     port: { container: 3971, host: 3839 },
     env: { FINDER_KEY: reference("SECRET_KEY") },
   },
@@ -135,6 +136,65 @@ test("remove leaves the other modules and every secret", async () => {
     JSON.parse(before["modules.json"] ?? "").modules,
   );
   expect(after[".env"]).toBe(env);
+});
+
+test("sign-in changes the modules that check tokens, and removing it changes them back", async () => {
+  const made = await project();
+  await tool(made.folder, ["add", ...ALL, "gateway", "--yes"]);
+  const before = await contentsOf(made);
+  const bucket = made.file("modules/pgbucket/compose.yaml");
+  const added = await tool(made.folder, ["add", "rowsignin", "--yes"]);
+  expect(added.output).toContain("no longer those signed with JWT_SECRET");
+  const during = await contentsOf(made);
+  for (const [path, text] of Object.entries(during)) {
+    if (path.endsWith("compose.yaml")) expect(text).not.toContain("JWT_SECRET");
+  }
+  expect(await bucket.text()).toContain("rowsignin:3840/auth/v1/jwks.json");
+  expect(during["modules/durarun/compose.yaml"]).toBe(
+    String(before["modules/durarun/compose.yaml"]),
+  );
+
+  // An earlier release forgets who signs people in when it writes the state.
+  const state = made.file("modules.json");
+  const forget = async () => {
+    const forgotten = JSON.parse(await state.text());
+    delete forgotten.modules.rowsignin.tokens;
+    await state.write(JSON.stringify(forgotten));
+  };
+  await forget();
+  await tool(made.folder, ["add", "rowhook", "--yes"]);
+  const hook = made.file("modules/rowhook/compose.yaml");
+  expect(await hook.text()).not.toContain("JWT_SECRET");
+  await tool(made.folder, ["remove", "rowhook", "--yes"]);
+  await forget();
+
+  const own = `${await bucket.text()}# mine\n`;
+  await bucket.write(own);
+  const removed = await tool(made.folder, ["remove", "rowsignin", "--yes"]);
+  expect(removed.output).toContain("pgbucket: you changed its compose.yaml");
+  expect(removed.output).toContain("accepts no tokens at all");
+  expect(await bucket.text()).toBe(own);
+  await tool(made.folder, ["add", "pgbucket", "--yes", "--overwrite"]);
+  const after = await contentsOf(made);
+  const compared = Object.keys({ ...before, ...after }).filter(
+    (path) => path !== ".env" && path !== "modules.json",
+  );
+  for (const path of compared) expect(after[path]).toBe(before[path]);
+
+  // A module that only a later release has.
+  const later = JSON.parse(await state.text());
+  later.modules.later = later.modules.pgbucket;
+  await state.write(JSON.stringify(later));
+  expect((await tool(made.folder, ["add", "rowdoor", "--yes"])).code).toBe(0);
+  expect((await tool(made.folder, ["remove", "later", "--yes"])).code).toBe(0);
+
+  const url = serve("/sign-in.json", {
+    ...foreign,
+    tokens: { keySetPath: "/keys", issuer: "me", audience: "all" },
+  });
+  const refused = await tool(made.folder, ["add", url, "--yes"]);
+  expect(refused.code).toBe(1);
+  expect(refused.output).toContain("Refused: x-finder asks to sign the tokens");
 });
 
 describe("a module from someone else", () => {

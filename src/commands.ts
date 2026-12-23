@@ -1,5 +1,6 @@
 import {
   BUILT_IN,
+  COMPOSE_FILE,
   FOREIGN_PREFIX,
   GATEWAY,
   SHARED_VALUES,
@@ -22,8 +23,11 @@ import {
   moduleFiles,
   routesOf,
   serviceNamesOf,
+  tokensOf,
+  withKeySet,
 } from "./render-module.ts";
-import type { LoadedManifest } from "./source.ts";
+import { type LoadedManifest, loadManifest, openRegistry } from "./source.ts";
+import type { InstalledTokens } from "./state.ts";
 
 const SECRET_BYTES = 32;
 
@@ -77,6 +81,11 @@ export function planGateway(draft: Draft): void {
 function refuseBorrowedNames(loaded: LoadedManifest): void {
   const { name, postgres } = loaded.manifest;
   const isForeignName = name.startsWith(FOREIGN_PREFIX);
+  if (loaded.manifest.tokens && !isBuiltIn(loaded)) {
+    throw new Failure(
+      `Refused: ${name} asks to sign the tokens other modules accept, which only a module of this package may do`,
+    );
+  }
   if (isBuiltIn(loaded)) {
     if (isForeignName) throw new Failure(`${name} is not a built-in name`);
     return;
@@ -221,14 +230,56 @@ function planVariables(draft: Draft, manifest: Manifest): void {
   }
 }
 
-export async function planAdd(
+/** The module that signs people in, if the project has one. Never one from another registry, whatever the state says. */
+function signInOf(draft: Draft): InstalledTokens | undefined {
+  return Object.values(draft.state.modules).find(
+    (each) => each.source === BUILT_IN && each.tokens,
+  )?.tokens;
+}
+
+/** The project's modules of this package, by name, as this release describes them. One that only another release knows is left out. */
+async function knownModules(
   draft: Draft,
-  loaded: LoadedManifest,
-): Promise<void> {
+): Promise<ReadonlyMap<string, LoadedManifest>> {
+  const builtIn = openRegistry(undefined);
+  const { modules } = await builtIn.index();
+  const found = new Map<string, LoadedManifest>();
+  for (const { name } of modules) {
+    if (draft.state.modules[name]?.source !== BUILT_IN) continue;
+    found.set(name, await loadManifest(name, builtIn));
+  }
+  return found;
+}
+
+/** Who signs people in is what the manifests say: an earlier release of this tool drops it from the state when it writes it. */
+async function restoreSignIn(draft: Draft): Promise<void> {
+  for (const [name, { manifest }] of await knownModules(draft)) {
+    const installed = draft.state.modules[name];
+    if (!installed) continue;
+    if (!manifest.tokens) delete installed.tokens;
+    else installed.tokens ??= tokensOf(manifest);
+  }
+}
+
+async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
   requireProject(draft);
   draft.start();
-  const { manifest, source, digest } = loaded;
+  const { source, digest } = loaded;
   refuseBorrowedNames(loaded);
+  const signIn = signInOf(draft);
+  if (
+    loaded.manifest.tokens &&
+    signIn &&
+    signIn.host !== loaded.manifest.name
+  ) {
+    throw new Failure(
+      `${signIn.host} already signs people in here, and a project has one such module`,
+    );
+  }
+  const manifest =
+    signIn && isBuiltIn(loaded)
+      ? withKeySet(loaded.manifest, signIn)
+      : loaded.manifest;
   refuseClashes(draft, loaded);
   claimVariables(draft, loaded);
   planVariables(draft, manifest);
@@ -239,12 +290,13 @@ export async function planAdd(
     services: serviceNamesOf(manifest),
     variables: ownVariablesOf(manifest),
     routes: routesOf(manifest),
+    tokens: tokensOf(manifest),
   };
   await draft.write(moduleFiles(manifest));
   draft.include(`modules/${manifest.name}/compose.yaml`);
 }
 
-export async function planRemove(draft: Draft, name: string): Promise<void> {
+async function planRemove(draft: Draft, name: string): Promise<void> {
   requireProject(draft);
   draft.start();
   if (name === GATEWAY && draft.state.gateway) {
@@ -256,6 +308,82 @@ export async function planRemove(draft: Draft, name: string): Promise<void> {
   }
   await draft.remove(`modules/${name}/`);
   draft.exclude(`modules/${name}/compose.yaml`);
+}
+
+/** Writes the modules that check tokens again, for a sign-in module that came, changed or went. */
+async function planTokenChecks(
+  draft: Draft,
+  added: readonly string[],
+): Promise<void> {
+  const known = await knownModules(draft);
+  const checking = [...known.values()].filter(
+    ({ manifest }) => manifest.service.keySet,
+  );
+  const names = checking.map(({ manifest }) => manifest.name);
+  const others = Object.keys(draft.state.modules).filter(
+    (name) => !known.has(name),
+  );
+  for (const loaded of checking) {
+    const { name, version } = loaded.manifest;
+    if (added.includes(name)) continue;
+    const installed = draft.state.modules[name]?.version;
+    if (installed !== version) {
+      draft.notices.push(
+        `${name} goes from ${installed} to ${version} with this.`,
+      );
+    }
+    await planAdd(draft, loaded);
+  }
+  const signIn = signInOf(draft)?.host;
+  const isKept = (name: string) => {
+    const path = `modules/${name}/${COMPOSE_FILE}`;
+    const change = draft.changes.find((each) => each.path === path);
+    return change ? draft.isTheirs(change) : draft.keptEdits.includes(path);
+  };
+  const written = names.filter((name) => !isKept(name)).join(", ");
+  const kept = names.filter(isKept).join(", ");
+  if (written) {
+    draft.notices.push(
+      signIn
+        ? `${written}: will accept the tokens of ${signIn}, and no longer those signed with JWT_SECRET.`
+        : `${written}: will accept tokens signed with JWT_SECRET again, and no longer those of the sign-in module.`,
+    );
+  }
+  if (kept) {
+    draft.notices.push(
+      signIn
+        ? `${kept}: you changed its ${COMPOSE_FILE}. While you keep your version, it does not accept the tokens of ${signIn}, unless you set that yourself.`
+        : `${kept}: you changed its ${COMPOSE_FILE}. While you keep your version, it accepts no tokens at all if it still names the sign-in module.`,
+    );
+  }
+  if (others.length) {
+    draft.notices.push(
+      `${others.join(", ")}: not a module this release knows, so left as it is. If it checks tokens, look at which ones it accepts.`,
+    );
+  }
+}
+
+/** Everything one command changes in the list of modules. */
+export async function planModules(
+  draft: Draft,
+  added: readonly LoadedManifest[],
+  removed: readonly string[] = [],
+): Promise<void> {
+  const signInNow = () => JSON.stringify(signInOf(draft));
+  const recorded = signInNow();
+  await restoreSignIn(draft);
+  const restored = signInNow();
+  for (const name of removed) await planRemove(draft, name);
+  // First, so the others are written for it at once.
+  const signIn = added.filter(({ manifest }) => manifest.tokens);
+  const rest = added.filter(({ manifest }) => !manifest.tokens);
+  for (const each of [...signIn, ...rest]) await planAdd(draft, each);
+  const planned = signInNow();
+  if (planned === recorded && planned === restored) return;
+  await planTokenChecks(
+    draft,
+    added.map(({ manifest }) => manifest.name),
+  );
 }
 
 export const isBuiltIn = ({ source }: LoadedManifest) => source === BUILT_IN;

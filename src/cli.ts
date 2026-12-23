@@ -4,13 +4,7 @@ import { resolve } from "node:path";
 import confirm from "@inquirer/confirm";
 import { Command } from "commander";
 import packageJson from "../package.json" with { type: "json" };
-import {
-  isBuiltIn,
-  planAdd,
-  planGateway,
-  planInit,
-  planRemove,
-} from "./commands.ts";
+import { isBuiltIn, planGateway, planInit, planModules } from "./commands.ts";
 import { GATEWAY, PRODUCT } from "./constants.ts";
 import { CHANGE, Draft } from "./draft.ts";
 import { Failure, visible } from "./failure.ts";
@@ -134,17 +128,16 @@ async function add(names: readonly string[], options: AddOptions) {
       planGateway(draft);
       continue;
     }
-    const loaded = await loadManifest(name, registry);
-    await planAdd(draft, loaded);
-    added.push(loaded);
+    added.push(await loadManifest(name, registry));
   }
+  await planModules(draft, added);
   await draft.writeGateway();
   if (await carryOut(draft, options, added)) sayNext(added);
 }
 
 async function remove(names: readonly string[], options: WriteOptions) {
   const draft = await Draft.open(await projectRoot());
-  for (const name of new Set(names)) await planRemove(draft, name);
+  await planModules(draft, [], [...new Set(names)]);
   await draft.writeGateway();
   if (!(await carryOut(draft, options, []))) return;
   heading("Next");

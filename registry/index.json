@@ -170,6 +170,27 @@
         "version": "0.1.0-alpha.2"
       },
       "manifest": "modules/rowseek.json"
+    },
+    {
+      "name": "rowsignin",
+      "title": "rowsignin",
+      "description": "Sign-in for one app, with its users in your own Postgres",
+      "ability": {
+        "title": "Sign-in",
+        "sentence": "Lets people make an account and sign in to your app."
+      },
+      "kind": "access",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/rowsignin",
+        "docs": "https://github.com/anbturki/rowsignin#readme"
+      },
+      "client": {
+        "package": "rowsignin",
+        "version": "0.1.0-alpha.1"
+      },
+      "manifest": "modules/rowsignin.json"
     }
   ]
 }

@@ -279,6 +279,7 @@ function checkScreen(
             `${plan.removed.join(", ")} will be removed. The data stays, so you can add it again.`,
           )
         : null,
+      ...plan.notices.map((each) => el("p", {}, each)),
       el("h2", {}, "Files"),
       ...plan.files.map((each) => fileRow(each, replace)),
       el(

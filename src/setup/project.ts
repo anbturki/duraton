@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { planAdd, planGateway, planInit, planRemove } from "../commands.ts";
+import { planGateway, planInit, planModules } from "../commands.ts";
 import {
   BUILT_IN,
   DEFAULT_PORTS,
@@ -128,15 +128,9 @@ export class SetupProject {
     );
 
     if (draft.isNew) await planInit(draft);
-    for (const name of removed) await planRemove(draft, name);
-    for (const each of added) await planAdd(draft, each);
-    if (choice.gateway !== draft.state.gateway) {
-      if (choice.gateway) planGateway(draft);
-      else {
-        await planRemove(draft, GATEWAY);
-        removed.push(GATEWAY);
-      }
-    }
+    if (choice.gateway) planGateway(draft);
+    else if (draft.state.gateway) removed.push(GATEWAY);
+    await planModules(draft, added, removed);
     await draft.writeGateway();
 
     const id = draft.isEmpty ? null : randomUUID();
@@ -149,6 +143,7 @@ export class SetupProject {
       newNames: draft.newVariables.map(({ name }) => name),
       keptNames: draft.keptVariables,
       removed,
+      notices: draft.notices.map(visible),
     };
   }
 

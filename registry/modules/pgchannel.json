@@ -69,6 +69,15 @@
       "PGCHANNEL_JWT_SECRET": "${JWT_SECRET}",
       "PGCHANNEL_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
       "PGCHANNEL_ALLOW_PUBLIC_CHANNELS": "${PGCHANNEL_PUBLIC_CHANNELS}"
+    },
+    "keySet": {
+      "omit": ["PGCHANNEL_JWT_SECRET"],
+      "env": {
+        "PGCHANNEL_JWT_JWKS_URL": "${KEY_SET_URL}",
+        "PGCHANNEL_JWT_JWKS_ALLOW_HTTP": "true",
+        "PGCHANNEL_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "PGCHANNEL_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
+      }
     }
   },
   "routes": [

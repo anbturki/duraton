@@ -78,6 +78,15 @@
       "STORAGE_S3_PUBLIC_ENDPOINT": "${PGBUCKET_S3_PUBLIC_URL}",
       "STORAGE_S3_FORCE_PATH_STYLE": "true",
       "STORAGE_PLAINTEXT_HOSTS": "postgres,pgbucket-s3"
+    },
+    "keySet": {
+      "omit": ["STORAGE_JWT_SECRET"],
+      "env": {
+        "STORAGE_JWKS_URL": "${KEY_SET_URL}",
+        "STORAGE_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "STORAGE_JWT_AUDIENCE": "${TOKEN_AUDIENCE}",
+        "STORAGE_PLAINTEXT_HOSTS": "postgres,pgbucket-s3,${KEY_SET_HOST}"
+      }
     }
   },
   "companions": [

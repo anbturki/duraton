@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
@@ -7,6 +8,8 @@ import { newFolder, REPOSITORY, run, tool } from "./run";
 const UP = ["docker", "compose", "up", "-d", "--wait"];
 const EXAMPLE = join(REPOSITORY, "examples/notes");
 const STARTED = "The app is at";
+const PASSWORD = "a quiet harbour at dawn";
+const EMAIL_WAIT_MS = 15_000;
 const START_WAIT_MS = 120_000;
 /** rowdoor answers 404 for a new table until it has read the schema again. */
 const NEW_TABLE_WAIT_MS = 15_000;
@@ -36,6 +39,11 @@ const ALONE = {
     url: "http://127.0.0.1:3871/v1/environments",
     key: "ASKSEAL_ADMIN_KEY",
   },
+} as const;
+
+const SIGN_IN = {
+  url: "http://127.0.0.1:3840/auth/v1/admin/users",
+  key: "ROWSIGNIN_ADMIN_KEY",
 } as const;
 
 let cleanUp = async () => {};
@@ -78,7 +86,10 @@ async function call(folder: string, url: string, key: string) {
   });
 }
 
-for (const [name, { url, key }] of Object.entries(ALONE)) {
+for (const [name, { url, key }] of Object.entries({
+  ...ALONE,
+  rowsignin: SIGN_IN,
+})) {
   test(`${name} runs alone`, async () => {
     const { folder } = await project();
     await add(folder, name);
@@ -197,6 +208,10 @@ async function expectPlantedFunctionsUnused(folder: string) {
     "select rolname from pg_catalog.pg_roles where rolsuper",
   ]);
   expect(superusers.trim()).toBe("postgres");
+  await expectNothingPlantedRan(folder);
+}
+
+async function expectNothingPlantedRan(folder: string) {
   const log = await expectDone(folder, [
     "docker",
     "compose",
@@ -204,6 +219,171 @@ async function expectPlantedFunctionsUnused(folder: string) {
     "postgres",
   ]);
   expect(log).not.toContain("PLANTED ran");
+}
+
+const part = (value: object) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+
+/** Tokens for the same person that nobody but the sign-in module could have made, each wrong in one way. */
+function forgeriesOf(token: string, sharedSecret: string) {
+  const [head = "", body = "", signature = ""] = token.split(".");
+  const read = (text: string) =>
+    JSON.parse(Buffer.from(text, "base64url").toString());
+  const claims = read(body);
+  const symmetric = `${part({ alg: "HS256", typ: "JWT" })}.${body}`;
+  const mac = createHmac("sha256", sharedSecret).update(symmetric);
+  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const ownKey = sign("sha256", Buffer.from(`${head}.${body}`), {
+    key: privateKey,
+    dsaEncoding: "ieee-p1363",
+  });
+  return {
+    "someone else's id": `${head}.${part({ ...claims, sub: crypto.randomUUID() })}.${signature}`,
+    "signed with JWT_SECRET": `${symmetric}.${mac.digest("base64url")}`,
+    "another key under the same id": `${head}.${body}.${ownKey.toString("base64url")}`,
+    "no signature": `${part({ alg: "none", typ: "JWT" })}.${body}.`,
+  };
+}
+
+async function askSignIn(path: string, body: object) {
+  const answer = await fetch(`http://127.0.0.1:3840/auth/v1/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  expect(answer.ok).toBe(true);
+  return answer.json();
+}
+
+/** Makes an account the way a person does, with the code from the email. */
+async function signUp(folder: string) {
+  const email = `alice-${crypto.randomUUID().slice(0, 8)}@example.com`;
+  const { flow } = await askSignIn("sign-up", {
+    email,
+    password: PASSWORD,
+  });
+  const mailbox = "http://127.0.0.1:3842/api/v1/message/latest";
+  const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+  const login = Buffer.from(`mail:${env.ROWSIGNIN_MAIL_PASSWORD}`);
+  const headers = { authorization: `Basic ${login.toString("base64")}` };
+  expect((await fetch(mailbox)).status).toBe(401);
+  const until = Date.now() + EMAIL_WAIT_MS;
+  let code: string | undefined;
+  while (code === undefined && Date.now() < until) {
+    await Bun.sleep(300);
+    const latest = await fetch(mailbox, { headers }).catch(() => null);
+    const mail = latest?.ok ? await latest.json() : { Text: "" };
+    code = /^Code: (\d+)/m.exec(mail.Text)?.[1];
+  }
+  const session = await askSignIn("sign-in/code", { flow, code });
+  return { email, token: session.access_token, id: session.user.id };
+}
+
+const JOIN = `
+import { createRealtimeClient } from "pgchannel";
+const { TOKEN, TOPIC, KEY } = process.env;
+const client = createRealtimeClient({ url: "http://127.0.0.1:3832", apiKey: KEY, accessToken: async () => TOKEN });
+client.channel(TOPIC, { config: { private: true } }).subscribe((state) => {
+  if (state === "joining") return;
+  console.log(state);
+  process.exit();
+});
+setTimeout(() => { console.log("no answer"); process.exit(); }, 10000);
+`;
+
+/** What each module that checks tokens answers to one, beside its publishable key. */
+async function answersTo(folder: string, token: string, id: string) {
+  const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+  const key = env.PUBLISHABLE_KEY ?? "";
+  const headers = { apikey: key, authorization: `Bearer ${token}` };
+  const post = { method: "POST", headers };
+  const json = { ...headers, "content-type": "application/json" };
+  const [rowdoor, rowhook, rowseek, pgbucket, pgchannel] = await Promise.all([
+    fetch("http://127.0.0.1:3851/rest/v1/notes?select=owner_id", { headers }),
+    fetch("http://127.0.0.1:3981/webhooks/v1/endpoints", { headers }),
+    fetch("http://127.0.0.1:3834/v1/indexes/notes/query", {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ mode: "keyword", text: "lighthouse" }),
+    }),
+    fetch(
+      `http://127.0.0.1:3833/storage/v1/object/attachments/${id}/${crypto.randomUUID()}.txt`,
+      { ...post, body: new Blob(["hello"], { type: "text/plain" }) },
+    ),
+    run(folder, ["bun", "-e", JOIN], {
+      TOKEN: token,
+      TOPIC: `notes:${id}`,
+      KEY: key,
+    }),
+  ]);
+  const rows = rowdoor.ok ? await rowdoor.json() : [];
+  return {
+    statuses: {
+      rowdoor: rowdoor.status,
+      rowhook: rowhook.status,
+      rowseek: rowseek.status,
+      pgbucket: pgbucket.status,
+    },
+    channel: pgchannel.output.trim(),
+    owners: rows.map((each: { owner_id: string }) => each.owner_id),
+  };
+}
+
+/** One sign-in for every module that checks tokens, and nobody else's token. */
+async function expectOneSignIn(folder: string) {
+  const { email, token, id } = await signUp(folder);
+  await psql(
+    folder,
+    new Blob([
+      `insert into public.notes (owner_id, title, body) values ('${id}', 'Lighthouse', 'Paint it');`,
+    ]),
+  );
+  const { statuses, channel, owners } = await answersTo(folder, token, id);
+  expect({ statuses, channel, owners }).toEqual({
+    statuses: { rowdoor: 200, rowhook: 200, rowseek: 200, pgbucket: 201 },
+    channel: "joined",
+    owners: [id],
+  });
+
+  const env = parseEnv(await Bun.file(join(folder, ".env")).text());
+  const forgeries = forgeriesOf(token, env.JWT_SECRET ?? "");
+  for (const [what, forged] of Object.entries(forgeries))
+    await expectRefused(folder, what, forged, id);
+
+  const override = join(folder, "compose.override.yaml");
+  for (const name of ["AUTH_JWT_ISSUER", "AUTH_JWT_AUDIENCE"]) {
+    const environment = { [name]: "someone-else" };
+    await Bun.write(
+      override,
+      JSON.stringify({ services: { rowsignin: { environment } } }),
+    );
+    await expectDone(folder, UP);
+    const session = await askSignIn("sign-in/password", {
+      email,
+      password: PASSWORD,
+    });
+    await expectRefused(folder, name, session.access_token, id);
+  }
+  await rm(override);
+  await expectDone(folder, UP);
+  expect((await answersTo(folder, token, id)).channel).toBe("joined");
+}
+
+async function expectRefused(
+  folder: string,
+  what: string,
+  token: string,
+  id: string,
+) {
+  const { statuses, channel } = await answersTo(folder, token, id);
+  expect({ what, channel, ...statuses }).toEqual({
+    what,
+    channel: "errored",
+    rowdoor: 401,
+    rowhook: 401,
+    rowseek: 401,
+    pgbucket: 401,
+  });
 }
 
 test("a project grows from one module to all, runs the example, and shrinks again", async () => {
@@ -226,6 +406,15 @@ test("a project grows from one module to all, runs the example, and shrinks agai
   await psql(folder, new Blob([HELPER_RULE]));
   await useEveryModule(folder);
   await expectPlantedFunctionsUnused(folder);
+
+  await add(folder, "rowsignin");
+  await expectDone(folder, UP);
+  await expectOneSignIn(folder);
+  await expectNothingPlantedRan(folder);
+  // Without it, the example's own tokens count again.
+  await tool(folder, ["remove", "rowsignin", "--yes"]);
+  await expectDone(folder, [...UP, "--remove-orphans"]);
+  await useEveryModule(folder);
 
   const removed = await tool(folder, ["remove", "pgchannel", "--yes"]);
   expect(removed.code).toBe(0);

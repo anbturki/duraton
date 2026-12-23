@@ -51,6 +51,15 @@
       "SEARCH_JWT_DEFAULT_ROLE": "authenticated",
       "SEARCH_ANONYMOUS_ROLE": "anon",
       "SEARCH_CORS_ORIGINS": "${ALLOWED_ORIGINS}"
+    },
+    "keySet": {
+      "omit": ["SEARCH_JWT_SECRET"],
+      "env": {
+        "SEARCH_JWKS_URL": "${KEY_SET_URL}",
+        "SEARCH_JWKS_ALLOW_HTTP": "true",
+        "SEARCH_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "SEARCH_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
+      }
     }
   },
   "routes": [

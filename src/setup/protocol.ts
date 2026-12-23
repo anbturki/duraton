@@ -67,6 +67,8 @@ export interface PlanView {
   readonly newNames: readonly string[];
   readonly keptNames: readonly string[];
   readonly removed: readonly string[];
+  /** What to know before a yes, beside the files. */
+  readonly notices: readonly string[];
 }
 
 export interface Answer {

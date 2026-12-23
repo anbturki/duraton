@@ -71,6 +71,8 @@ export class Draft {
   readonly newVariables: EnvLine[] = [];
   /** Names already in `.env`, whose values are used as they are. */
   readonly keptVariables: string[] = [];
+  /** What the person should know before a yes, beside the files. */
+  readonly notices: string[] = [];
   /** Changed by the user while the tool's own version stayed the same. */
   readonly keptEdits: string[] = [];
 

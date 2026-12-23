@@ -3,10 +3,12 @@ import {
   DATABASE_PLACE,
   DATABASE_ROLES,
   HEALTH_PROBE,
+  type TokenValue,
 } from "./constants.ts";
 import {
   type Container,
   type Health,
+  keySetEnvironmentOf,
   type Manifest,
   passwordVariableOf,
   portVariableOf,
@@ -20,7 +22,7 @@ import {
   sqlStep,
   yamlFile,
 } from "./render-core.ts";
-import type { InstalledRoute } from "./state.ts";
+import type { InstalledRoute, InstalledTokens } from "./state.ts";
 
 const COMPLETED = { condition: "service_completed_successfully" };
 const HEALTHY = { condition: "service_healthy" };
@@ -250,6 +252,50 @@ export function serviceNamesOf(manifest: Manifest): string[] {
 export function routesOf(manifest: Manifest): InstalledRoute[] {
   const upstream = `${manifest.name}:${manifest.service.port.container}`;
   return manifest.routes.map((route) => ({ ...route, upstream }));
+}
+
+export function tokensOf({
+  name,
+  service,
+  tokens,
+}: Manifest): InstalledTokens | undefined {
+  if (!tokens) return undefined;
+  return {
+    host: name,
+    keySetUrl: `http://${name}:${service.port.container}${tokens.keySetPath}`,
+    issuer: tokens.issuer,
+    audience: tokens.audience,
+  };
+}
+
+/** The manifest of a module that checks tokens, for a project with a sign-in module. The secret that could sign one goes, and only public values come. */
+export function withKeySet(
+  manifest: Manifest,
+  { host, keySetUrl, issuer, audience }: InstalledTokens,
+): Manifest {
+  const { service } = manifest;
+  if (!service.keySet) return manifest;
+  const values: Readonly<Record<TokenValue, string>> = {
+    KEY_SET_URL: keySetUrl,
+    KEY_SET_HOST: host,
+    TOKEN_ISSUER: issuer,
+    TOKEN_AUDIENCE: audience,
+  };
+  const isTokenValue = (name: string): name is TokenValue =>
+    Object.hasOwn(values, name);
+  const env = Object.fromEntries(
+    Object.entries(keySetEnvironmentOf(service)).map(([name, template]) => [
+      name,
+      replaceReferences(template, (found) =>
+        isTokenValue(found) ? values[found] : `\${${found}}`,
+      ),
+    ]),
+  );
+  return {
+    ...manifest,
+    uses: manifest.uses.filter((name) => name !== "JWT_SECRET"),
+    service: { ...service, env },
+  };
 }
 
 export const imagesOf = (manifest: Manifest) =>

@@ -69,6 +69,15 @@
       "WEBHOOKS_ENCRYPTION_KEYS": "${ROWHOOK_ENCRYPTION_KEY}",
       "WEBHOOKS_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
       "WEBHOOKS_ALLOW_HTTP": "${ROWHOOK_ALLOW_HTTP}"
+    },
+    "keySet": {
+      "omit": ["WEBHOOKS_JWT_SECRET"],
+      "env": {
+        "WEBHOOKS_JWT_JWKS_URL": "${KEY_SET_URL}",
+        "WEBHOOKS_JWT_JWKS_ALLOW_HTTP": "true",
+        "WEBHOOKS_JWT_ISSUER": "${TOKEN_ISSUER}",
+        "WEBHOOKS_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
+      }
     }
   },
   "routes": [

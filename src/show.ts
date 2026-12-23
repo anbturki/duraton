@@ -123,6 +123,8 @@ export function sayPlan(draft: Draft): void {
     heading(`Already in ${ENV_FILE}, used as they are`);
     say(`  ${draft.keptVariables.join(", ")}`);
   }
+  if (draft.notices.length) heading("Know before you say yes");
+  for (const notice of draft.notices) say(`  ${notice}`);
   for (const change of files) {
     if (change.change === CHANGE.update) sayDiff(draft, change);
   }

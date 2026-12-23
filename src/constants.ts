@@ -45,6 +45,15 @@ export const SHARED_VALUE_MEANING: Readonly<Record<SharedValue, string>> = {
   ALLOWED_ORIGINS: "the browser origins you allow",
 };
 
+/** What a module that checks tokens is told about the project's sign-in module. All of it is public. */
+export const TOKEN_VALUES = [
+  "KEY_SET_URL",
+  "KEY_SET_HOST",
+  "TOKEN_ISSUER",
+  "TOKEN_AUDIENCE",
+] as const;
+export type TokenValue = (typeof TOKEN_VALUES)[number];
+
 /** Names the project uses itself, and names whose settings another tool would read from `.env`, such as `COMPOSE_FILE` or `NODE_OPTIONS`. */
 export const RESERVED_NAMES: readonly string[] = [
   "app",

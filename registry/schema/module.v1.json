@@ -304,6 +304,36 @@
       ],
       "additionalProperties": false
     },
+    "tokens": {
+      "type": "object",
+      "properties": {
+        "keySetPath": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(\\/(?!\\.{1,2}(\\/|$))[A-Za-z0-9_.-]+)+$",
+          "description": "Where the service has its public keys"
+        },
+        "issuer": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+          "description": "The `iss` of its tokens"
+        },
+        "audience": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_./:=@,+-]+$",
+          "description": "The `aud` of its tokens"
+        }
+      },
+      "required": [
+        "keySetPath",
+        "issuer",
+        "audience"
+      ],
+      "additionalProperties": false,
+      "description": "For the module that signs people in: the others check its tokens in place of ones signed with JWT_SECRET. One in a project, and only from this package"
+    },
     "service": {
       "type": "object",
       "properties": {
@@ -495,6 +525,41 @@
             ],
             "additionalProperties": false
           }
+        },
+        "keySet": {
+          "type": "object",
+          "properties": {
+            "omit": {
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "description": "Names in env to leave out, such as the one for JWT_SECRET"
+            },
+            "env": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$"
+              },
+              "description": "Set in their place. A value may also hold ${KEY_SET_URL}, ${KEY_SET_HOST}, ${TOKEN_ISSUER}, ${TOKEN_AUDIENCE}"
+            }
+          },
+          "required": [
+            "omit",
+            "env"
+          ],
+          "additionalProperties": false,
+          "description": "How env changes when the project has a sign-in module, so that this one checks its tokens against its public keys. For modules of this package"
         }
       },
       "required": [

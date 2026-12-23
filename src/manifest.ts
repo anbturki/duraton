@@ -9,6 +9,7 @@ import {
   SCHEMA_VERSION,
   SECRET_ENCODINGS,
   SHARED_VALUES,
+  TOKEN_VALUES,
 } from "./constants.ts";
 
 const REFERENCE = /\$\{([A-Z][A-Z0-9_]*)\}/g;
@@ -112,7 +113,24 @@ const containerFields = {
     .default([]),
 };
 
-const service = z.strictObject(containerFields);
+const keySet = z
+  .strictObject({
+    omit: z
+      .array(variable)
+      .max(10)
+      .describe("Names in env to leave out, such as the one for JWT_SECRET"),
+    env: environment.describe(
+      `Set in their place. A value may also hold ${TOKEN_VALUES.map((each) => `\${${each}}`).join(", ")}`,
+    ),
+  })
+  .describe(
+    "How env changes when the project has a sign-in module, so that this one checks its tokens against its public keys. For modules of this package",
+  );
+
+const service = z.strictObject({
+  ...containerFields,
+  keySet: keySet.optional(),
+});
 const companion = z.strictObject({ name, ...containerFields });
 
 const postgres = z.strictObject({
@@ -177,6 +195,16 @@ const route = z.strictObject({
   stripPrefix: z.boolean().default(false),
 });
 
+const tokens = z
+  .strictObject({
+    keySetPath: absolutePath.describe("Where the service has its public keys"),
+    issuer: value.describe("The `iss` of its tokens"),
+    audience: argument.describe("The `aud` of its tokens"),
+  })
+  .describe(
+    "For the module that signs people in: the others check its tokens in place of ones signed with JWT_SECRET. One in a project, and only from this package",
+  );
+
 const ability = z
   .strictObject({ title: text(30), sentence: text(90) })
   .describe(
@@ -211,6 +239,7 @@ const shape = z.strictObject({
   secrets: z.array(secret).max(20).default([]),
   settings: z.array(setting).max(50).default([]),
   setup: setup.optional(),
+  tokens: tokens.optional(),
   service,
   companions: z.array(companion).max(5).default([]),
   routes: z.array(route).max(10).default([]),
@@ -219,6 +248,17 @@ const shape = z.strictObject({
 export type Manifest = z.infer<typeof shape>;
 export type Container = Manifest["service"];
 export type Health = Container["health"];
+
+/** What the service is given when the project has a sign-in module. */
+export function keySetEnvironmentOf({
+  env,
+  keySet,
+}: Container): Container["env"] {
+  const kept = Object.entries(env).filter(
+    ([variableName]) => !keySet?.omit.includes(variableName),
+  );
+  return { ...Object.fromEntries(kept), ...keySet?.env };
+}
 
 export function variablePrefixOf(moduleName: string): string {
   return `${moduleName.toUpperCase().replaceAll("-", "_")}_`;
@@ -309,6 +349,32 @@ export const manifestSchema = shape.superRefine((manifest, context) => {
         refuse(
           [...at, "env", variableName],
           `names \${${reference}}, which the manifest does not declare`,
+        );
+      }
+    }
+  }
+  for (const reference of referencesIn(manifest.tokens?.issuer ?? "")) {
+    if (own.includes(reference)) continue;
+    refuse(
+      ["tokens", "issuer"],
+      `names \${${reference}}, which is not its own`,
+    );
+  }
+  const { keySet } = manifest.service;
+  if (keySet) {
+    for (const omitted of keySet.omit) {
+      if (manifest.service.env[omitted] !== undefined) continue;
+      refuse(["service", "keySet", "omit"], `${omitted} is not in service.env`);
+    }
+    const allowed = new Set<string>([...known, ...TOKEN_VALUES]);
+    allowed.delete("JWT_SECRET");
+    const left = Object.entries(keySetEnvironmentOf(manifest.service));
+    for (const [variableName, template] of left) {
+      for (const reference of referencesIn(template)) {
+        if (allowed.has(reference)) continue;
+        refuse(
+          ["service", "keySet"],
+          `${variableName} names \${${reference}}, which it may not hold here`,
         );
       }
     }

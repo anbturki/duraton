@@ -16,6 +16,7 @@ One JSON file describes a module. The exact rules are in the [JSON Schema](../re
 | `secrets`                                  | Values made at random for this module: `name`, `description`, `prefix`, `bytes`, `encoding`                                    |
 | `settings`                                 | Values a person may change: `name`, `description`, `default`                                                                   |
 | `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat                                          |
+| `tokens`                                   | For the module that signs people in, below                                                                                     |
 | `service`                                  | The container, below                                                                                                           |
 | `companions`                               | More containers it needs, each with a `name`                                                                                   |
 | `routes`                                   | Paths for the gateway: `path`, in lower case, and `stripPrefix` when the module does not know the path                         |
@@ -36,10 +37,10 @@ Names in `secrets` and `settings` start with the module's own: `ROWSEEK_`.
 
 ### `app` or `own`
 
-| Choose | When the module                            | Today                                   |
-| ------ | ------------------------------------------ | --------------------------------------- |
-| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook    |
-| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket |
+| Choose | When the module                            | Today                                           |
+| ------ | ------------------------------------------ | ----------------------------------------------- |
+| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin |
+| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket         |
 
 Both are on the project's one Postgres, so there is one server to run and back up. A module with a database of its own cannot clash with the user's tables or migrations, and its access rules cannot read them.
 
@@ -55,6 +56,7 @@ The database is at `postgres:5432`. In a name, a hyphen becomes an underscore fo
 | `health`  | `path`, and `probe`: how the container is asked                                           |
 | `env`     | Environment. A value may hold `${NAME}`, where `NAME` is in `uses` or is the module's own |
 | `volumes` | Named volumes: `name` and `path`                                                          |
+| `keySet`  | How `env` changes in a project with a sign-in module, below                               |
 
 | `probe`       | The container is asked by                 |
 | ------------- | ----------------------------------------- |
@@ -71,3 +73,20 @@ A module's containers run with no Linux capabilities and may not gain privileges
 | `command`          | Arguments for the module's image                                                                                                                                                                                  |
 | `env`              | Names from `service.env` it is given                                                                                                                                                                              |
 | `adminUrlVariable` | Gives it a superuser URL of the `app` database, with `search_path` set to `pg_catalog, pg_temp`. People are warned when the module comes from another registry. Ask only when `postgres` cannot say what you need |
+
+## `tokens` and `service.keySet`
+
+They let one module sign people in for the others. Both work for modules of this package only: a module from another registry with `tokens` is refused, and its `keySet` is not used.
+
+| `tokens`     | What it is                                                         |
+| ------------ | ------------------------------------------------------------------ |
+| `keySetPath` | Where the service has its public keys, as a JSON Web Key Set       |
+| `issuer`     | The `iss` of its tokens. It may hold `${NAME}` of the module's own |
+| `audience`   | The `aud` of its tokens                                            |
+
+| `service.keySet` | What it is                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `omit`           | Names in `env` to leave out. Nothing left may hold `${JWT_SECRET}`                                       |
+| `env`            | Set in their place. May hold `${KEY_SET_URL}`, `${KEY_SET_HOST}`, `${TOKEN_ISSUER}`, `${TOKEN_AUDIENCE}` |
+
+See [rowsignin.json](../registry/modules/rowsignin.json) and [pgbucket.json](../registry/modules/pgbucket.json).
