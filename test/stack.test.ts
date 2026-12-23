@@ -52,8 +52,30 @@ afterEach(() => cleanUp());
 
 async function expectDone(folder: string, command: readonly string[]) {
   const ran = await run(folder, command);
-  if (ran.code !== 0) throw new Error(`${command.join(" ")}\n${ran.output}`);
-  return ran.output;
+  if (ran.code === 0) return ran.output;
+  const logs = await logsOfFailed(folder);
+  throw new Error(`${command.join(" ")}\n${ran.output}\n${logs}`);
+}
+
+/** What the containers that failed said, and Postgres, which logs a failed statement with the passwords in it. */
+async function logsOfFailed(folder: string) {
+  const format = "{{.Service}} {{.ExitCode}} {{.Health}}";
+  const list = ["docker", "compose", "ps", "-a", "--format", format];
+  const failed = (await run(folder, list)).output
+    .split("\n")
+    .map((line) => /^([a-z0-9-]+) (\d+) (\w*)$/.exec(line) ?? [])
+    .filter(([, , code, health]) => code !== "0" || health === "unhealthy")
+    .flatMap(([, service]) => service ?? []);
+  const services = new Set([...failed, "postgres"]);
+  const logs = ["docker", "compose", "logs", "--tail", "40", ...services];
+  const { output } = await run(folder, logs);
+  const values = parseEnv(await Bun.file(join(folder, ".env")).text());
+  return Object.values(values)
+    .filter((value) => value !== undefined && value.length >= 16)
+    .reduce<string>(
+      (text, value = "") => text.replaceAll(value, "***"),
+      output,
+    );
 }
 
 async function project() {

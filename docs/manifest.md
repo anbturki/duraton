@@ -15,7 +15,7 @@ One JSON file describes a module. The exact rules are in the [JSON Schema](../re
 | `uses`                                     | Shared values it is given: `JWT_SECRET`, `PUBLISHABLE_KEY`, `SECRET_KEY`, `ALLOWED_ORIGINS`                                                            |
 | `secrets`                                  | Values made at random for this module: `name`, `description`, `prefix`, `bytes`, `encoding`                                                            |
 | `settings`                                 | Values a person may change: `name`, `description`, `default`, and `replaces`: earlier defaults a project is told to leave, for modules of this package |
-| `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat                                                                  |
+| `setup`                                    | A command of the module's own image, run before each start. It must be safe to repeat: it is tried again, up to 5 times, when it fails                 |
 | `tokens`                                   | For the module that signs people in, below                                                                                                             |
 | `service`                                  | The container, below                                                                                                                                   |
 | `companions`                               | More containers it needs, each with a `name`                                                                                                           |

@@ -19,6 +19,7 @@ import {
   HARDENING,
   HEADER,
   required,
+  STEP_RESTART,
   sqlStep,
   yamlFile,
 } from "./render-core.ts";
@@ -115,6 +116,7 @@ function setupStepOf(manifest: Manifest, dependsOn: object) {
     command: setup.command,
     environment,
     healthcheck: { disable: true },
+    restart: STEP_RESTART,
     depends_on: dependsOn,
     ...HARDENING,
   };
