@@ -27,6 +27,7 @@ This project is provided as is. There is no promised support, response time or r
 | [pgtally](https://github.com/anbturki/pgtally)         | Usage metering: counts, caps and a priced month                    | `http://127.0.0.1:3430` |
 | [agentporch](https://github.com/anbturki/agentporch)   | AI agents in TypeScript, with approvals and limits. Brings durarun | `http://127.0.0.1:3741` |
 | [rowpast](https://github.com/anbturki/rowpast)         | History of your tables: who changed what                           | `http://127.0.0.1:3440` |
+| [faultlamp](https://github.com/anbturki/faultlamp)     | Logs, request reports and what is failing now                      | `http://127.0.0.1:3480` |
 | [askseal](https://github.com/anbturki/askseal)         | Secrets for your programs, sealed in Postgres                      | `http://127.0.0.1:3871` |
 
 Two more run beside a project, not in it: [shipnook](https://github.com/anbturki/shipnook) and [pgorchard](https://github.com/anbturki/pgorchard). [Why](docs/project.md#modules-that-stay-outside).

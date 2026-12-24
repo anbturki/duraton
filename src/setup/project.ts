@@ -167,7 +167,8 @@ export class SetupProject {
     await refuseIfMoved();
     await mkdir(this.root, { recursive: true });
     await refuseIfMoved();
-    await draft.apply(new Set(kept));
+    const old = draft.sqlOfOldImages(new Set(kept));
+    await draft.apply(new Set([...kept, ...old]));
   }
 
   /** The variable that sets each host port. */

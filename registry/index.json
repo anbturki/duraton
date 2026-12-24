@@ -67,6 +67,27 @@
       "manifest": "modules/durarun.json"
     },
     {
+      "name": "faultlamp",
+      "title": "faultlamp",
+      "description": "Keeps logs and requests from your app and its services in your own Postgres, and names what is failing",
+      "ability": {
+        "title": "Observability",
+        "sentence": "Shows what is failing, how requests are doing and what the log said."
+      },
+      "kind": "network",
+      "version": "0.1.0-alpha.2",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/faultlamp",
+        "docs": "https://github.com/anbturki/faultlamp#readme"
+      },
+      "client": {
+        "package": "faultlamp",
+        "version": "0.1.0-alpha.2"
+      },
+      "manifest": "modules/faultlamp.json"
+    },
+    {
       "name": "fnporch",
       "title": "fnporch",
       "description": "Small HTTP and scheduled functions, deployed to your own server with one command",

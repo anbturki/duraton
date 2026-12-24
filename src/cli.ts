@@ -282,6 +282,11 @@ program
   .option("--overwrite", "delete files you changed")
   .action(remove);
 
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code === "EPIPE") process.exit();
+  throw error;
+});
+
 try {
   const isBare = process.argv.length === ARGUMENTS_BEFORE_COMMAND;
   await program.parseAsync(

@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "faultlamp",
+  "title": "faultlamp",
+  "description": "Keeps logs and requests from your app and its services in your own Postgres, and names what is failing",
+  "ability": {
+    "title": "Observability",
+    "sentence": "Shows what is failing, how requests are doing and what the log said."
+  },
+  "kind": "network",
+  "version": "0.1.0-alpha.2",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/faultlamp",
+    "docs": "https://github.com/anbturki/faultlamp#readme"
+  },
+  "client": { "package": "faultlamp", "version": "0.1.0-alpha.2" },
+  "postgres": {
+    "minimumVersion": 15,
+    "database": "own",
+    "login": { "actAs": [] }
+  },
+  "secrets": [
+    {
+      "name": "FAULTLAMP_ADMIN_KEY",
+      "description": "Manages the keys that send and read"
+    },
+    {
+      "name": "FAULTLAMP_WRITE_KEY",
+      "description": "Sends logs and traces for every service"
+    }
+  ],
+  "settings": [
+    {
+      "name": "FAULTLAMP_RETENTION_DAYS",
+      "description": "Days that lines are kept",
+      "default": "7"
+    },
+    {
+      "name": "FAULTLAMP_MAX_DISK_MB",
+      "description": "Space for lines, above which the oldest days are dropped",
+      "default": "10240"
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/faultlamp",
+      "tag": "0.1.0-alpha.2",
+      "digest": "sha256:3c1ebb3c20c7b376fe0f4a19c9af137f594dfad69b5dcb0b3fcb5c431e54721c"
+    },
+    "port": { "container": 3480, "host": 3480 },
+    "health": { "probe": "image", "path": "/readyz" },
+    "env": {
+      "OBSERVABILITY_DATABASE_URL": "postgres://faultlamp:${FAULTLAMP_DB_PASSWORD}@postgres:5432/faultlamp",
+      "OBSERVABILITY_DATABASE_PLAINTEXT_HOSTS": "postgres",
+      "OBSERVABILITY_ADMIN_KEY": "${FAULTLAMP_ADMIN_KEY}",
+      "OBSERVABILITY_WRITE_KEY": "${FAULTLAMP_WRITE_KEY}",
+      "OBSERVABILITY_RETENTION_DAYS": "${FAULTLAMP_RETENTION_DAYS}",
+      "OBSERVABILITY_MAX_DISK_MB": "${FAULTLAMP_MAX_DISK_MB}"
+    }
+  }
+}

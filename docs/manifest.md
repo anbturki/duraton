@@ -41,10 +41,10 @@ If your module runs the user's own code, such as access rules and triggers, you 
 
 ### `app` or `own`
 
-| Choose | When the module                            | Today                                                                             |
-| ------ | ------------------------------------------ | --------------------------------------------------------------------------------- |
-| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin, rowpast                          |
-| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch, mailwicket, pgtally, agentporch |
+| Choose | When the module                            | Today                                                                                        |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `app`  | Reads, writes or watches the user's tables | pgchannel, rowseek, rowdoor, rowhook, rowsignin, rowpast                                     |
+| `own`  | Keeps only tables of its own               | pgbucket, durarun, askseal, modelwicket, fnporch, mailwicket, pgtally, agentporch, faultlamp |
 
 Both are on the project's one Postgres, so there is one server to run and back up. A module with a database of its own cannot clash with the user's tables or migrations, and its access rules cannot read them.
 

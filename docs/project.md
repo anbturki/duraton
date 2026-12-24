@@ -15,6 +15,8 @@
 | `FNPORCH_CALL_KEY`      | Your servers only, to call functions                                                                    |
 | `MAILWICKET_ADMIN_KEY`  | You, to manage email providers and templates. Programs get keys of their own                            |
 | `PGTALLY_ADMIN_KEY`     | You, to manage meters, caps and prices. Programs get keys of their own                                  |
+| `FAULTLAMP_ADMIN_KEY`   | You, to make the keys that send and read. It is not for programs                                        |
+| `FAULTLAMP_WRITE_KEY`   | Your servers only, to send logs and traces. It cannot read them                                         |
 | `ROWSIGNIN_ADMIN_KEY`   | Your servers only, to manage users                                                                      |
 | `AGENTPORCH_APP_KEY`    | Your servers only, to start agents for any user                                                         |
 | `AGENTPORCH_ADMIN_KEY`  | You, to see every run and decide every approval                                                         |
@@ -90,7 +92,7 @@ With rowhook, any signed-in user may add endpoints, for events sent to their own
 
 [schema.sql](../examples/notes/schema.sql) and [server.ts](../examples/notes/server.ts) show four of them.
 
-pgbucket, durarun, modelwicket, askseal, fnporch, mailwicket, pgtally and agentporch keep their data in databases of their own, on the same Postgres.
+pgbucket, durarun, modelwicket, askseal, fnporch, mailwicket, pgtally, agentporch and faultlamp keep their data in databases of their own, on the same Postgres.
 
 When you run SQL as `postgres`, begin with `set search_path = pg_catalog, pg_temp;` and write `public.` before your own tables. Without it, a function made by `app` could run as the superuser.
 
@@ -142,6 +144,12 @@ Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small 
 - **To try it without real email**, use rowsignin's local mailbox: set `MAILWICKET_PRIVATE_SMTP_HOSTS=rowsignin-mail:1025` in `.env`, and add a provider with the host `rowsignin-mail`, the port `1025` and the security `none`.
 - **rowsignin does not send through mailwicket.** It has its own `ROWSIGNIN_SMTP_URL`.
 - **pgtally's alerts need an address.** Set `METERING_WEBHOOK_URL` and `METERING_WEBHOOK_SECRET` in `compose.override.yaml`, with the secret itself in `.env`: [settings](https://github.com/anbturki/pgtally/blob/main/docs/settings.md).
+
+### Logs and failures
+
+- **faultlamp shows only what is sent to it.** Point the OpenTelemetry SDK or Collector of your app at port `3480` with `FAULTLAMP_WRITE_KEY`: [how](https://github.com/anbturki/faultlamp#readme). The other modules only print their logs, so those need a Collector.
+- **To read, make a key that can read**, with `FAULTLAMP_ADMIN_KEY`: [keys](https://github.com/anbturki/faultlamp/blob/main/docs/http-api.md#keys).
+- **It keeps 7 days and at most 10 GB.** Change `FAULTLAMP_RETENTION_DAYS` and `FAULTLAMP_MAX_DISK_MB` in `.env`.
 
 ## Change something
 
@@ -205,7 +213,7 @@ curl -X POST http://127.0.0.1:3834/v1/indexes/notes/rebuild -H "Authorization: B
 | `/agents`          | agentporch, with `/agents` taken off           |
 | `/v1/feedback/ses` | mailwicket, for the reports of Amazon SES only |
 
-modelwicket, askseal and pgtally have no path here, nor has the sending side of mailwicket: your programs call them at their own ports, and the page of askseal needs an address of its own. fnporch has none either: a page that a function serves could read what the browser keeps for the address people sign in at. Online, give it a host name of its own.
+modelwicket, askseal, pgtally and faultlamp have no path here, nor has the sending side of mailwicket: your programs call them at their own ports, and the page of askseal needs an address of its own. fnporch has none either: a page that a function serves could read what the browser keeps for the address people sign in at. Online, give it a host name of its own.
 
 The gateway is the one part that sits between your app and a module. Leave it out and each module answers at its own port.
 

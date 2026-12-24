@@ -54,6 +54,10 @@ const ALONE = {
     url: "http://127.0.0.1:3430/v1/admin/meters",
     key: "PGTALLY_ADMIN_KEY",
   },
+  faultlamp: {
+    url: "http://127.0.0.1:3480/v1/admin/keys",
+    key: "FAULTLAMP_ADMIN_KEY",
+  },
   rowpast: { url: "http://127.0.0.1:3440/v1/tables", key: "SECRET_KEY" },
   agentporch: {
     url: "http://127.0.0.1:3741/v1/runs",

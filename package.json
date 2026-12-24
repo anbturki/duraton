@@ -6,7 +6,7 @@
     "@types/bun": "1.5.0",
     "typescript": "5.9.3"
   },
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-alpha.9",
   "license": "Apache-2.0",
   "description": "Adds separate backend modules to one Docker Compose project",
   "dependencies": {
