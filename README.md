@@ -29,6 +29,7 @@ This project is provided as is. There is no promised support, response time or r
 | [rowpast](https://github.com/anbturki/rowpast)         | History of your tables: who changed what                           | `http://127.0.0.1:3440` |
 | [faultlamp](https://github.com/anbturki/faultlamp)     | Logs, request reports and what is failing now                      | `http://127.0.0.1:3480` |
 | [askseal](https://github.com/anbturki/askseal)         | Secrets for your programs, sealed in Postgres                      | `http://127.0.0.1:3871` |
+| [panehatch](https://github.com/anbturki/panehatch)     | One admin page for the modules you have                            | `http://127.0.0.1:3490` |
 
 Two more run beside a project, not in it: [shipnook](https://github.com/anbturki/shipnook) and [pgorchard](https://github.com/anbturki/pgorchard). [Why](docs/project.md#modules-that-stay-outside).
 
@@ -40,7 +41,7 @@ You need Node.js 24 (or 22.13 and later, or 23.5 and later) or Bun, and a curren
 npx @duraton/cli@next
 ```
 
-A page opens on your machine. Switch on what your app needs, read the files, write them, and start them. [What the page may do](docs/setup.md).
+A page opens on your machine. Switch on what your app needs, set what it asks for, read the files, write them, and start them. [What the page may do](docs/setup.md).
 
 The same with commands. Make a project. It holds Postgres and nothing else.
 
@@ -67,6 +68,18 @@ npx @duraton/cli@next add durarun pgchannel pgbucket rowseek gateway
 docker compose up -d --wait
 ```
 
+At the end it lists what is still missing, such as a key at an AI provider, and the command that adds it. A key you give is tried at its provider first, and one that is refused is not written:
+
+```sh
+npx @duraton/cli@next add agentporch --set-file AGENTPORCH_MODEL_KEY=-
+```
+
+Ports and other settings go the same way. [Every setting of every module](docs/settings.md).
+
+```sh
+npx @duraton/cli@next add rowsignin --set ROWSIGNIN_PORT=4840
+```
+
 The [example app](examples/notes/README.md) uses four of them: a signed-in user adds a note, sees it arrive live, uploads a file, finds the note by search and starts a workflow.
 
 `docker compose down -v` removes everything, your data too.
@@ -80,7 +93,14 @@ The [example app](examples/notes/README.md) uses four of them: a signed-in user 
 | `add <module...>`    | Adds modules, or brings them to the version this release knows |
 | `add gateway`        | Adds one address for the modules your app calls                |
 | `list`               | Shows the modules and which you have                           |
+| `check`              | Tries your keys at their providers, and lists what is missing  |
 | `remove <module...>` | Removes modules and keeps their data                           |
+
+| Option                   | What it does                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--set NAME=value`       | On `init` and `add`: sets a value in `.env`. Not for secrets, which would stay in your shell's history                                   |
+| `--set-file NAME=<file>` | On `add`: reads the value from a file, so for secrets too. `-` asks for it without showing it, or reads what another command pipes to it |
+| `--no-check`             | On `add`: does not try keys at their providers                                                                                           |
 
 Every command is safe to repeat. A file you changed is never replaced without showing you the difference and asking.
 
@@ -101,6 +121,7 @@ Plain Compose files: read them, change them, commit them, all but `.env`. Stop u
 ## More
 
 - [Your project](docs/project.md): keys, tokens, tables, settings, production
+- [Settings](docs/settings.md): every setting of every module
 - [Your own registry](docs/registry.md): publish modules of your own
 - [Manifest](docs/manifest.md): every field of a module's description
 - [Security](SECURITY.md) and [contributing](CONTRIBUTING.md)

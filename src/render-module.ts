@@ -5,6 +5,7 @@ import {
   DATABASE_ROLES,
   type DatabaseRole,
   HEALTH_PROBE,
+  THIS_MACHINE,
   type TokenValue,
 } from "./constants.ts";
 import {
@@ -27,6 +28,7 @@ import {
   sqlStep,
   yamlFile,
 } from "./render-core.ts";
+import { portSettingsOf } from "./settings.ts";
 import type { InstalledRoute, InstalledTokens } from "./state.ts";
 
 const COMPLETED = { condition: "service_completed_successfully" };
@@ -66,8 +68,15 @@ function healthcheckOf(health: Health, port: number) {
 
 /** A setting may be left empty; a key, a password or a secret may not. */
 function environmentOf(manifest: Manifest, env: Container["env"]) {
+  const ports = new Map(
+    portSettingsOf(manifest).map((each) => [each.name, each.default]),
+  );
+  const withPort = (name: string) => `\${${name}:-${ports.get(name)}}`;
   const defaults = new Map(
-    manifest.settings.map((each) => [each.name, each.default]),
+    manifest.settings.map((each) => [
+      each.name,
+      replaceReferences(each.default, withPort),
+    ]),
   );
   const referenceTo = (name: string) => {
     if (name === "ALLOWED_ORIGINS") return `\${${name}-}`;
@@ -286,11 +295,11 @@ export function moduleFiles(
   const files = new Map<string, string>();
   const services: Record<string, object> = {};
   const volumes: Record<string, object> = {};
-  const before: Record<string, object> = {};
-  if (postgres) {
-    before.postgres = HEALTHY;
-    before[DATABASE_READY] = COMPLETED;
-  }
+  // `up --wait` fails on a finished step that nothing waits for, so a module without Postgres waits too.
+  const before: Record<string, object> = {
+    postgres: HEALTHY,
+    [DATABASE_READY]: COMPLETED,
+  };
 
   const sql = databaseSqlOf(manifest, leftovers);
   if (sql !== null) {
@@ -329,7 +338,10 @@ export function moduleFiles(
     volumes: folder
       ? [...(main.volumes ?? []), `../../${folder.name}:${folder.path}:ro`]
       : main.volumes,
-    depends_on: Object.keys(before).length ? before : undefined,
+    extra_hosts: manifest.service.callsThisMachine
+      ? [`${THIS_MACHINE}:host-gateway`]
+      : undefined,
+    depends_on: before,
   };
   for (const container of [manifest.service, ...manifest.companions]) {
     for (const volume of container.volumes)
@@ -399,6 +411,21 @@ export function withKeySet(
     ...manifest,
     uses: manifest.uses.filter((name) => name !== "JWT_SECRET"),
     service: { ...service, env },
+  };
+}
+
+/** The manifest of a module that calls others, with what it is given for the ones in the project. */
+export function withOthers(
+  manifest: Manifest,
+  names: readonly string[],
+): Manifest {
+  const { service } = manifest;
+  const added = Object.entries(service.whenAdded ?? {})
+    .filter(([name]) => names.includes(name))
+    .map(([, { env }]) => env);
+  return {
+    ...manifest,
+    service: { ...service, env: Object.assign({}, service.env, ...added) },
   };
 }
 

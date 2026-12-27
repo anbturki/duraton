@@ -2,15 +2,27 @@ import { basename } from "node:path";
 import { isSeq, parseDocument, YAMLSeq } from "yaml";
 import {
   COMPOSE_FILE,
+  CORE_COMPOSE_FILE,
   DATABASE_FILE,
   DEFAULT_PORTS,
   ENV_FILE,
+  GATEWAY_COMPOSE_FILE,
+  GATEWAY_PORT,
   GITIGNORE_FILE,
   LOCK_FILE,
+  POSTGRES_PORT,
   STATE_FILE,
 } from "./constants.ts";
-import { appendLines, type EnvLine, randomHex, valuesIn } from "./env-file.ts";
+import {
+  appendLines,
+  type EnvLine,
+  isAbove,
+  randomHex,
+  replaceValue,
+  valuesIn,
+} from "./env-file.ts";
 import { Failure } from "./failure.ts";
+import { replaceReferences } from "./manifest.ts";
 import {
   digestOf,
   lockProject,
@@ -39,7 +51,7 @@ export type Change = (typeof CHANGE)[keyof typeof CHANGE];
 /** A value this long is hidden whatever its name. */
 const SHORTEST_SECRET = 10;
 const SHORTEST_NAMED_SECRET = 4;
-const SECRET_NAME = /PASSWORD|SECRET|KEY|TOKEN/;
+export const SECRET_NAME = /PASSWORD|SECRET|KEY|TOKEN/;
 /** Random bytes at the end of a new project's name. */
 const NAME_BYTES = 2;
 
@@ -51,6 +63,10 @@ export interface FileChange {
   /** The digest of the version offered before this one. */
   readonly offered?: string;
 }
+
+/** What a person asked to set, by name. */
+export type Given = ReadonlyMap<string, string>;
+const NOTHING_GIVEN: Given = new Map();
 
 /** The ways a person may have written a value into a YAML file or a URL. */
 function writtenForms(value: string): string[] {
@@ -78,6 +94,8 @@ export function imageIn(text: string, module: string): string | null {
 export class Draft {
   readonly changes: FileChange[] = [];
   readonly newVariables: EnvLine[] = [];
+  /** Already in `.env`, and a person asked for another value. */
+  readonly changedVariables: EnvLine[] = [];
   /** Names already in `.env`, whose values are used as they are. */
   readonly keptVariables: string[] = [];
   /** What the person should know before a yes, beside the files. */
@@ -89,6 +107,7 @@ export class Draft {
 
   private constructor(
     readonly root: string,
+    readonly given: Given,
     readonly state: ProjectState,
     private readonly stateBefore: string | null,
     private readonly envBefore: string | null,
@@ -98,7 +117,7 @@ export class Draft {
     private readonly gitignore: string | null,
   ) {}
 
-  static async open(root: string): Promise<Draft> {
+  static async open(root: string, given = NOTHING_GIVEN): Promise<Draft> {
     const [stateFile, envText, compose, gitignore] = await Promise.all(
       [STATE_FILE, ENV_FILE, COMPOSE_FILE, GITIGNORE_FILE].map((path) =>
         readProjectFile(root, path),
@@ -107,6 +126,7 @@ export class Draft {
     const state = stateFile ? parseState(stateFile, STATE_FILE) : emptyState();
     return new Draft(
       root,
+      given,
       state,
       stateFile ?? null,
       envText ?? null,
@@ -154,27 +174,93 @@ export class Draft {
     return this.isNew ? `${name}-${randomHex(NAME_BYTES)}` : name;
   }
 
+  /** As it will be written. An address may hold the name of a port in it. */
   value(name: string): string | undefined {
-    return (
-      this.env[name] ??
-      this.newVariables.find((each) => each.name === name)?.value
+    const planned = [...this.changedVariables, ...this.newVariables];
+    return planned.find((each) => each.name === name)?.value ?? this.env[name];
+  }
+
+  /** As it is in `.env` now. */
+  valueBefore(name: string): string | undefined {
+    return this.env[name];
+  }
+
+  /** As Compose reads it. */
+  resolved(name: string): string | undefined {
+    const value = this.value(name);
+    if (value === undefined || this.isLiteral(name)) return value;
+    return replaceReferences(value, (each) => this.value(each) ?? "");
+  }
+
+  /** The template with each name in it as Compose reads it. A name that is not in `.env` has its default. */
+  resolvedIn(template: string, defaults: ReadonlyMap<string, string>): string {
+    return replaceReferences(
+      template,
+      (name) => this.resolved(name) ?? defaults.get(name) ?? "",
     );
   }
 
-  /** Adds `name` to `.env` unless it is there. A shell variable of that name would take its place in every container, so it is refused. */
-  variable(name: string, comment: string, make: () => string): void {
+  private isLiteral(name: string): boolean {
+    const planned = [...this.changedVariables, ...this.newVariables];
+    return planned.some((each) => each.name === name && each.isGiven);
+  }
+
+  /** A shell variable of that name would take its place in every container. */
+  refuseFromShell(name: string): void {
     const shell = process.env[name];
-    if (shell !== undefined && shell !== this.env[name]) {
-      throw new Failure(
-        `${name} is set in your shell, and Docker Compose would use it in place of the one in ${ENV_FILE}. Run "unset ${name}" and try again.`,
-      );
-    }
+    if (shell === undefined || shell === this.env[name]) return;
+    throw new Failure(
+      `${name} is set in your shell, and Docker Compose would use it in place of the one in ${ENV_FILE}. Run "unset ${name}" and try again.`,
+    );
+  }
+
+  /** Adds `name` to `.env` unless it is there. */
+  variable(name: string, comment: string, make: () => string): void {
+    this.refuseFromShell(name);
+    const given = this.given.get(name);
     if (this.env[name] !== undefined) {
-      if (!this.keptVariables.includes(name)) this.keptVariables.push(name);
+      if (given !== undefined && given !== this.env[name]) {
+        this.change(name, comment, given, true);
+      } else if (!this.keptVariables.includes(name)) {
+        this.keptVariables.push(name);
+      }
       return;
     }
     if (this.newVariables.some((each) => each.name === name)) return;
-    this.newVariables.push({ name, comment, value: make() });
+    const value = given ?? make();
+    const isGiven = given !== undefined;
+    this.newVariables.push({ name, comment, value, isGiven });
+  }
+
+  /** Puts a value in the place of the one planned or there. */
+  change(name: string, comment: string, value: string, isGiven = false): void {
+    const line = { name, comment, value, isGiven };
+    const list =
+      this.env[name] === undefined ? this.newVariables : this.changedVariables;
+    const at = list.findIndex((each) => each.name === name);
+    if (at === -1) list.push(line);
+    else list[at] = line;
+    const kept = this.keptVariables.indexOf(name);
+    if (kept !== -1) this.keptVariables.splice(kept, 1);
+  }
+
+  /** Whether `first` stands above `second` in `.env`, or will. */
+  isAbove(first: string, second: string): boolean {
+    return isAbove(this.envAfter, first, second);
+  }
+
+  private get envAfter(): string {
+    const changed = this.changedVariables.reduce(
+      (text, line) => replaceValue(text, line),
+      this.envBefore ?? "",
+    );
+    return appendLines(changed, this.newVariables);
+  }
+
+  /** Whether the person changed the file, or wrote it. */
+  async isEdited(path: string): Promise<boolean> {
+    const text = await readProjectFile(this.root, path);
+    return text !== null && digestOf(text) !== this.state.files[path];
   }
 
   async write(files: ReadonlyMap<string, string>): Promise<void> {
@@ -222,7 +308,7 @@ export class Draft {
 
   async writeCore(): Promise<void> {
     await this.write(coreFiles());
-    this.include("modules/core/compose.yaml");
+    this.include(CORE_COMPOSE_FILE);
   }
 
   async writeGateway(): Promise<void> {
@@ -231,7 +317,7 @@ export class Draft {
       (each) => each.routes,
     );
     await this.write(gatewayFiles(routes));
-    this.include("modules/gateway/compose.yaml");
+    this.include(GATEWAY_COMPOSE_FILE);
   }
 
   include(path: string): void {
@@ -294,9 +380,8 @@ export class Draft {
 
   /** The text without any value of `.env` that could be a secret. A person may have pasted one into a file of theirs. */
   hideSecrets(text: string): string {
-    const all = { ...this.env };
-    for (const { name, value } of this.newVariables) all[name] = value;
-    return Object.entries(all)
+    const before = Object.entries(this.env);
+    return [...before, ...Object.entries(this.allValues)]
       .filter(
         ([name, value]) =>
           value.length >= SHORTEST_SECRET ||
@@ -307,17 +392,38 @@ export class Draft {
       .reduce((left, value) => left.replaceAll(value, "(hidden)"), text);
   }
 
+  private get allValues(): Readonly<Record<string, string>> {
+    const all = { ...this.env };
+    for (const { name, value } of this.changedVariables) all[name] = value;
+    for (const { name, value } of this.newVariables) all[name] = value;
+    return all;
+  }
+
+  /** The variable that sets a host port of the project, other than `except`. */
+  portOwner(port: string, except: string): string | undefined {
+    const standard = {
+      [POSTGRES_PORT]: String(DEFAULT_PORTS.postgres),
+      [GATEWAY_PORT]: String(DEFAULT_PORTS.gateway),
+    };
+    const all: Readonly<Record<string, string>> = {
+      ...standard,
+      ...this.allValues,
+    };
+    return Object.keys(all).find(
+      (name) => name.endsWith("_PORT") && name !== except && all[name] === port,
+    );
+  }
+
   /** The host ports of the project, by the variable that sets each. */
   usedPorts(): Map<string, string> {
     const used = new Map<string, string>();
-    const all = { ...this.env };
-    for (const { name, value } of this.newVariables) all[name] = value;
+    const all = this.allValues;
     for (const [name, value] of Object.entries(all)) {
       if (name.endsWith("_PORT")) used.set(value, name);
     }
     const standard = [
-      ["POSTGRES_PORT", DEFAULT_PORTS.postgres],
-      ["GATEWAY_PORT", DEFAULT_PORTS.gateway],
+      [POSTGRES_PORT, DEFAULT_PORTS.postgres],
+      [GATEWAY_PORT, DEFAULT_PORTS.gateway],
     ] as const;
     for (const [name, port] of standard) {
       if (all[name] === undefined) used.set(String(port), name);
@@ -368,6 +474,7 @@ export class Draft {
     const count =
       this.changes.length +
       this.newVariables.length +
+      this.changedVariables.length +
       this.rootChanges().length;
     return hasState && count === 0;
   }
@@ -426,13 +533,19 @@ export class Draft {
       this.state.projectName = name;
   }
 
-  /** `.env` first: a compose file must never be there before the secrets it needs. */
+  /** `.gitignore` before `.env`, so its secrets are never there to commit. Then `.env`, so a compose file is never there before what it needs. */
   private async writeAll(skipped: ReadonlySet<string>): Promise<void> {
-    if (this.newVariables.length) {
-      const text = appendLines(this.envBefore ?? "", this.newVariables);
-      await writeProjectFile(this.root, ENV_FILE, text, true);
+    const env = this.envAfter;
+    const roots = this.rootChanges();
+    for (const { path, after } of roots) {
+      if (path !== GITIGNORE_FILE) continue;
+      await writeProjectFile(this.root, path, after, false);
     }
-    const all = [...this.changes, ...this.rootChanges()];
+    if (this.newVariables.length || this.changedVariables.length) {
+      await writeProjectFile(this.root, ENV_FILE, env, true);
+    }
+    const rest = roots.filter(({ path }) => path !== GITIGNORE_FILE);
+    const all = [...this.changes, ...rest];
     for (const { path, offered } of this.changes) {
       // Left as it was, so the version turned down is offered again next time.
       if (!skipped.has(path)) continue;

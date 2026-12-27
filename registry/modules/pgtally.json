@@ -36,7 +36,49 @@
     {
       "name": "PGTALLY_LATE_DAYS",
       "description": "Days after a month ends that its events are still counted",
-      "default": "3"
+      "default": "3",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 28
+      }
+    },
+    {
+      "name": "PGTALLY_WEBHOOK_URL",
+      "description": "Where it tells your server that a customer reached a limit",
+      "default": "",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["https"]
+      },
+      "more": true,
+      "with": "PGTALLY_WEBHOOK_SECRET"
+    },
+    {
+      "name": "PGTALLY_WEBHOOK_SECRET",
+      "description": "Signs those calls: whsec_ and 24 to 64 random bytes in base64",
+      "default": "",
+      "secret": true,
+      "more": true,
+      "with": "PGTALLY_WEBHOOK_URL"
+    },
+    {
+      "name": "PGTALLY_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
     }
   ],
   "service": {
@@ -57,7 +99,10 @@
       "METERING_DATABASE_URL": "postgres://pgtally:${PGTALLY_DB_PASSWORD}@postgres:5432/pgtally",
       "METERING_DATABASE_PLAINTEXT_HOSTS": "postgres",
       "METERING_ADMIN_KEY": "${PGTALLY_ADMIN_KEY}",
-      "METERING_LATE_DAYS": "${PGTALLY_LATE_DAYS}"
+      "METERING_LATE_DAYS": "${PGTALLY_LATE_DAYS}",
+      "METERING_WEBHOOK_URL": "${PGTALLY_WEBHOOK_URL}",
+      "METERING_WEBHOOK_SECRET": "${PGTALLY_WEBHOOK_SECRET}",
+      "METERING_LOG_LEVEL": "${PGTALLY_LOG_LEVEL}"
     },
     "stopSeconds": 30
   }

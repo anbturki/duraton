@@ -58,6 +58,7 @@ const ALONE = {
     url: "http://127.0.0.1:3480/v1/admin/keys",
     key: "FAULTLAMP_ADMIN_KEY",
   },
+  panehatch: { url: "http://127.0.0.1:3490/readyz", key: "PANEHATCH_PASSWORD" },
   rowpast: { url: "http://127.0.0.1:3440/v1/tables", key: "SECRET_KEY" },
   agentporch: {
     url: "http://127.0.0.1:3741/v1/runs",
@@ -577,6 +578,8 @@ test("a second login that a new version drops is ended", async () => {
   const registry = join(folder, "registry");
   const manifest = {
     ...rowseek,
+    settings: [],
+    checks: [],
     name: "x-finder",
     service: { ...rowseek.service, keySet: undefined, env: {} },
     routes: [],

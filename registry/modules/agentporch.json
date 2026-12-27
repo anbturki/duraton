@@ -53,8 +53,116 @@
   "settings": [
     {
       "name": "AGENTPORCH_MODEL_KEY",
-      "description": "your key at the model's provider. Your agents read it as MODEL_KEY",
-      "default": ""
+      "description": "Your key at the model's provider. Your agents read it as MODEL_KEY",
+      "default": "",
+      "secret": true,
+      "required": "No agent answers, as the model's provider refuses a call without a key"
+    },
+    {
+      "name": "AGENTPORCH_MODEL_PROVIDER",
+      "description": "Who runs the model. compatible is any server with the API of OpenAI. Your agents read it as MODEL_PROVIDER",
+      "default": "anthropic",
+      "accepts": {
+        "kind": "choice",
+        "options": ["anthropic", "openai", "compatible"]
+      }
+    },
+    {
+      "name": "AGENTPORCH_MODEL_NAME",
+      "description": "The model, by the provider's own name for it. Your agents read it as MODEL_NAME",
+      "default": "claude-haiku-5-5"
+    },
+    {
+      "name": "AGENTPORCH_MODEL_URL",
+      "description": "For compatible: its address up to /v1. A server on this machine is http://host.docker.internal:<port>/v1",
+      "default": "",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      },
+      "more": true
+    },
+    {
+      "name": "AGENTPORCH_DAILY_TOKENS",
+      "description": "Tokens all runs may use in a day",
+      "default": "5000000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1000,
+        "maximum": 1000000000000
+      },
+      "more": true
+    },
+    {
+      "name": "AGENTPORCH_USER_DAILY_TOKENS",
+      "description": "Tokens one user may use in a day",
+      "default": "500000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1000,
+        "maximum": 1000000000000
+      },
+      "more": true
+    },
+    {
+      "name": "AGENTPORCH_APPROVAL_HOURS",
+      "description": "Hours a run waits for a person's yes",
+      "default": "24",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 720
+      },
+      "more": true
+    },
+    {
+      "name": "AGENTPORCH_PARALLEL_RUNS",
+      "description": "Runs that go on at once",
+      "default": "20",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "more": true
+    },
+    {
+      "name": "AGENTPORCH_THREAD_DAYS",
+      "description": "Days that conversations are kept. 0 keeps them",
+      "default": "0",
+      "accepts": {
+        "kind": "number",
+        "minimum": 0,
+        "maximum": 3650
+      },
+      "more": true
+    },
+    {
+      "name": "AGENTPORCH_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
+  "checks": [
+    {
+      "kind": "model-key",
+      "provider": "${AGENTPORCH_MODEL_PROVIDER}",
+      "key": "${AGENTPORCH_MODEL_KEY}",
+      "url": "${AGENTPORCH_MODEL_URL}",
+      "model": "${AGENTPORCH_MODEL_NAME}"
     }
   ],
   "service": {
@@ -81,7 +189,16 @@
       "AGENTS_ENCRYPTION_KEY": "${AGENTPORCH_ENCRYPTION_KEY}",
       "AGENTS_JWT_SECRET": "${JWT_SECRET}",
       "AGENTS_CORS_ORIGINS": "${ALLOWED_ORIGINS}",
-      "MODEL_KEY": "${AGENTPORCH_MODEL_KEY}"
+      "MODEL_KEY": "${AGENTPORCH_MODEL_KEY}",
+      "MODEL_PROVIDER": "${AGENTPORCH_MODEL_PROVIDER}",
+      "MODEL_NAME": "${AGENTPORCH_MODEL_NAME}",
+      "MODEL_URL": "${AGENTPORCH_MODEL_URL}",
+      "AGENTS_DAILY_TOKENS": "${AGENTPORCH_DAILY_TOKENS}",
+      "AGENTS_USER_DAILY_TOKENS": "${AGENTPORCH_USER_DAILY_TOKENS}",
+      "AGENTS_APPROVAL_HOURS": "${AGENTPORCH_APPROVAL_HOURS}",
+      "AGENTS_PARALLEL_RUNS": "${AGENTPORCH_PARALLEL_RUNS}",
+      "AGENTS_THREAD_DAYS": "${AGENTPORCH_THREAD_DAYS}",
+      "AGENTS_LOG_LEVEL": "${AGENTPORCH_LOG_LEVEL}"
     },
     "folder": {
       "name": "agents",
@@ -93,20 +210,39 @@
           "// docker compose restart agentporch",
           "// How to write them: https://github.com/anbturki/agentporch#an-agent",
           "import { createAnthropic } from \"@ai-sdk/anthropic\";",
+          "import { createOpenAI } from \"@ai-sdk/openai\";",
+          "import { createOpenAICompatible } from \"@ai-sdk/openai-compatible\";",
           "import { defineAgent } from \"agentporch/agent\";",
           "",
-          "// AGENTPORCH_MODEL_KEY in .env. OpenAI and modelwicket work too.",
-          "const anthropic = createAnthropic({ apiKey: process.env.MODEL_KEY });",
+          "// The AGENTPORCH_MODEL_ names in .env, without AGENTPORCH_.",
+          "const apiKey = process.env.MODEL_KEY;",
+          "const baseURL = process.env.MODEL_URL ?? \"\";",
+          "const providers = {",
+          "  anthropic: createAnthropic({ apiKey }),",
+          "  openai: createOpenAI({ apiKey }),",
+          "  compatible: createOpenAICompatible({ name: \"compatible\", apiKey, baseURL }),",
+          "};",
+          "const provider = process.env.MODEL_PROVIDER as keyof typeof providers;",
+          "const model = providers[provider](process.env.MODEL_NAME ?? \"\");",
           "",
           "export default [",
           "  defineAgent({",
           "    name: \"helper\",",
-          "    model: anthropic(\"claude-haiku-5-5\"),",
+          "    model,",
           "    instructions: \"Answer in one short sentence.\",",
           "    limits: { steps: 4, tokens: 20_000 },",
           "  }),",
           "];"
         ]
+      },
+      "reads": {
+        "variable": "MODEL_PROVIDER",
+        "settings": [
+          "AGENTPORCH_MODEL_PROVIDER",
+          "AGENTPORCH_MODEL_NAME",
+          "AGENTPORCH_MODEL_URL"
+        ],
+        "change": "Replace its imports and the line with createAnthropic( by the lines below, and each model: anthropic(...) by model"
       }
     },
     "keySet": {
@@ -124,7 +260,8 @@
     },
     "readOnly": {
       "tmpMb": 64
-    }
+    },
+    "callsThisMachine": true
   },
   "routes": [
     {

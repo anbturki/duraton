@@ -1,14 +1,20 @@
+import { refuseMovedKeys } from "./check/index.ts";
 import {
+  ALLOWED_ORIGINS,
   BUILT_IN,
   COMPOSE_FILE,
+  CORE_COMPOSE_FILE,
   ENV_FILE,
   FOREIGN_PREFIX,
   GATEWAY,
+  GATEWAY_COMPOSE_FILE,
+  GATEWAY_PORT,
+  POSTGRES_PORT,
   SHARED_VALUES,
   type SharedValue,
   STATE_FILE,
 } from "./constants.ts";
-import type { Draft } from "./draft.ts";
+import { type Draft, SECRET_NAME } from "./draft.ts";
 import { randomHex, randomSecret } from "./env-file.ts";
 import { Failure } from "./failure.ts";
 import {
@@ -16,9 +22,10 @@ import {
   type Manifest,
   ownVariablesOf,
   passwordVariableOf,
-  portVariableOf,
   portVariablesOf,
+  type Setting,
 } from "./manifest.ts";
+import { readProjectFile } from "./project-files.ts";
 import { CORE_SERVICES } from "./render-core.ts";
 import {
   loginOf,
@@ -27,7 +34,20 @@ import {
   serviceNamesOf,
   tokensOf,
   withKeySet,
+  withOthers,
 } from "./render-module.ts";
+import {
+  GATEWAY_PORT_SETTING,
+  type Missing,
+  missingIn,
+  moduleGroup,
+  ORIGINS_SETTING,
+  POSTGRES_PORT_SETTING,
+  portIn,
+  portSettingsOf,
+  problemWith,
+  projectGroup,
+} from "./settings.ts";
 import { type LoadedManifest, loadManifest, openRegistry } from "./source.ts";
 import type { InstalledTokens } from "./state.ts";
 
@@ -49,9 +69,8 @@ const SHARED: Readonly<
     make: () => `secret_${randomHex(SECRET_BYTES)}`,
   },
   ALLOWED_ORIGINS: {
-    comment:
-      "Browser origins that may call, split by commas, such as https://app.example.com",
-    make: () => "",
+    comment: ORIGINS_SETTING.description,
+    make: () => ORIGINS_SETTING.default,
   },
 };
 
@@ -64,8 +83,21 @@ export async function planInit(draft: Draft): Promise<void> {
     "The login app, which owns your tables",
     secret,
   );
+  await planProjectPort(draft, POSTGRES_PORT_SETTING, CORE_COMPOSE_FILE);
   await draft.writeCore();
   await draft.writeGateway();
+}
+
+/** Projects of earlier releases do not have the name in `.env`. It stays out while it would not be used: the shell sets it, or the person's own file may not read it. */
+async function planProjectPort(
+  draft: Draft,
+  { name, description, default: port }: Setting,
+  file: string,
+): Promise<void> {
+  const isAsked = draft.given.has(name) || draft.value(name) !== undefined;
+  const isUsed =
+    process.env[name] === undefined && !(await draft.isEdited(file));
+  if (isAsked || isUsed) draft.variable(name, description, () => port);
 }
 
 export function requireProject(draft: Draft): void {
@@ -74,9 +106,10 @@ export function requireProject(draft: Draft): void {
 }
 
 /** `writeGateway` follows once every module of the command is planned, as its routes come from all of them. */
-export function planGateway(draft: Draft): void {
+export async function planGateway(draft: Draft): Promise<void> {
   requireProject(draft);
   draft.state.gateway = true;
+  await planProjectPort(draft, GATEWAY_PORT_SETTING, GATEWAY_COMPOSE_FILE);
 }
 
 const ownerOf = ({ manifest, source }: LoadedManifest) =>
@@ -108,6 +141,12 @@ function refuseBorrowedNames(loaded: LoadedManifest): void {
   if (!isForeignName) {
     throw new Failure(
       `Refused: the name of a module from another registry starts with ${FOREIGN_PREFIX}, and this one is ${name}`,
+    );
+  }
+  const { checks, service } = loaded.manifest;
+  if (checks.length || service.whenAdded) {
+    throw new Failure(
+      `Refused: ${name} asks to try your keys or to be given those of other modules, which only a module of this package may do`,
     );
   }
   const schema = postgres?.login?.schema;
@@ -180,27 +219,16 @@ function refuseClashes(
 }
 
 function planPorts(draft: Draft, manifest: Manifest): void {
-  const ports = [
-    {
-      variable: portVariableOf(manifest.name),
-      title: manifest.title,
-      port: manifest.service.port.host,
-    },
-    ...manifest.companions.map((each) => ({
-      variable: portVariableOf(manifest.name, each.name),
-      title: `${manifest.title} ${each.name}`,
-      port: each.port.host,
-    })),
-  ];
-  for (const { variable, title, port } of ports) {
-    const owner = draft.usedPorts().get(String(port));
-    const isFree = owner === undefined || owner === variable;
-    if (draft.value(variable) === undefined && !isFree) {
+  for (const setting of portSettingsOf(manifest)) {
+    const { name, description, default: port } = setting;
+    const owner = draft.portOwner(port, name);
+    const isDefault = draft.value(name) === undefined && !draft.given.has(name);
+    if (isDefault && owner !== undefined) {
       throw new Failure(
-        `Port ${port} is taken by ${owner}. Add ${variable}=<another port> to .env and try again.`,
+        `Port ${port} is taken by ${owner}. Set ${name} to another one, on the page or with --set ${name}=<port>.`,
       );
     }
-    draft.variable(variable, `${title}: port on 127.0.0.1`, () => String(port));
+    draft.variable(name, description, () => port);
   }
 }
 
@@ -244,11 +272,32 @@ function planVariables(draft: Draft, manifest: Manifest): void {
     );
   }
   for (const setting of manifest.settings) {
+    const isAsked =
+      draft.given.has(setting.name) || draft.value(setting.name) !== undefined;
+    if (setting.more && !isAsked) {
+      draft.refuseFromShell(setting.name);
+      continue;
+    }
     draft.variable(
       setting.name,
       `${manifest.title}: ${setting.description}`,
       () => setting.default,
     );
+  }
+}
+
+/** What a person sets may need another value beside it. One this tool wrote, now or in an earlier release, makes way. */
+function planAlongside(draft: Draft, { settings }: Manifest): void {
+  for (const { name, alongside = {} } of settings) {
+    if (!draft.given.has(name)) continue;
+    for (const [other, value] of Object.entries(alongside)) {
+      const theirs = settings.find((each) => each.name === other);
+      const current = draft.value(other);
+      if (!theirs || current === undefined || draft.given.has(other)) continue;
+      const isOurs =
+        current === theirs.default || theirs.replaces.includes(current);
+      if (isOurs) draft.change(other, theirs.description, value);
+    }
   }
 }
 
@@ -296,6 +345,47 @@ async function restoreSignIn(draft: Draft): Promise<void> {
   }
 }
 
+/** What a person sets must reach the file they keep, or the module would go on with what the file says. */
+async function refuseUnread(draft: Draft, manifest: Manifest): Promise<void> {
+  const { folder } = manifest.service;
+  if (!folder?.reads) return;
+  const { variable, settings, change } = folder.reads;
+  const asked = settings.filter((name) => draft.given.has(name));
+  if (!asked.length) return;
+  const { file, lines } = folder.starter;
+  const path = `${folder.name}/${file}`;
+  const text = await readProjectFile(draft.root, path);
+  if (text === null || text.includes(variable)) return;
+  const body = lines.findIndex((line) => line.startsWith("export "));
+  const head = lines.slice(0, body).filter((line) => !line.startsWith("//"));
+  throw new Failure(
+    [
+      `${path} is yours and does not read ${variable}, so ${asked.join(", ")} would change nothing. Nothing was written.`,
+      `${change}:`,
+      "",
+      ...head,
+    ].join("\n"),
+  );
+}
+
+/** Names what a person set that a compose.yaml they changed does not use. */
+async function adviseOnUnused(
+  draft: Draft,
+  path: string,
+  names: readonly string[],
+): Promise<void> {
+  const asked = names.filter((name) => draft.given.has(name));
+  if (!asked.length || !(await draft.isEdited(path))) return;
+  const text = (await readProjectFile(draft.root, path)) ?? "";
+  const unused = asked.filter(
+    (name) => !new RegExp(`\\$\\{?${name}\\b`).test(text),
+  );
+  if (!unused.length) return;
+  draft.notices.push(
+    `You changed ${path}, and it does not use ${unused.join(", ")}. While you keep your version, that does nothing.`,
+  );
+}
+
 async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
   draft.start();
   const { source, digest } = loaded;
@@ -309,13 +399,17 @@ async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
       `${signIn.host} already signs people in here, and a project has one such module`,
     );
   }
+  const complete = withOthers(
+    loaded.manifest,
+    Object.keys(draft.state.modules),
+  );
   const manifest =
-    signIn && isBuiltIn(loaded)
-      ? withKeySet(loaded.manifest, signIn)
-      : loaded.manifest;
+    signIn && isBuiltIn(loaded) ? withKeySet(complete, signIn) : complete;
   refuseClashes(draft, loaded);
+  await refuseUnread(draft, manifest);
   claimVariables(draft, loaded);
   planVariables(draft, manifest);
+  planAlongside(draft, manifest);
   adviseOnSettings(draft, loaded);
   const isUpdate = Object.hasOwn(draft.state.modules, manifest.name);
   draft.state.modules[manifest.name] = {
@@ -413,7 +507,7 @@ async function planTokenChecks(
 }
 
 /** The modules to add, with those they cannot run without. */
-async function withNeeded(
+export async function withNeeded(
   draft: Draft,
   chosen: readonly LoadedManifest[],
 ): Promise<LoadedManifest[]> {
@@ -452,6 +546,165 @@ async function refuseUnmetNeeds(draft: Draft): Promise<void> {
   }
 }
 
+const callsOthers = ({ manifest }: LoadedManifest) =>
+  manifest.service.whenAdded !== undefined;
+
+/** Writes the modules that are given the keys of others, once it is known which others there are. */
+async function planCallers(
+  draft: Draft,
+  added: readonly LoadedManifest[],
+  isListChanged: boolean,
+): Promise<void> {
+  const known = [...(await knownModules(draft)).values()];
+  const isAdded = ({ manifest }: LoadedManifest) =>
+    added.some((each) => each.manifest.name === manifest.name);
+  const installed = known.filter((each) => !isAdded(each));
+  const due = isListChanged ? [...added, ...installed] : added;
+  for (const loaded of due.filter(callsOthers)) {
+    const { name, version, service } = loaded.manifest;
+    const earlier = draft.state.modules[name]?.version;
+    if (!isAdded(loaded) && earlier !== version) {
+      draft.notices.push(
+        `${name} goes from ${earlier} to ${version} with this.`,
+      );
+    }
+    await planAdd(draft, loaded);
+    const others = Object.keys(service.whenAdded ?? {}).filter((each) =>
+      Object.hasOwn(draft.state.modules, each),
+    );
+    const isWritten = draft.changes.some(
+      ({ path }) => path === `modules/${name}/${COMPOSE_FILE}`,
+    );
+    if (!isWritten || !others.length) continue;
+    draft.notices.push(
+      `${name} is given the server keys of ${others.join(", ")}. Whoever signs in to it can use them.`,
+    );
+  }
+}
+
+/** An address the tool wrote follows its port. One a person wrote stays. */
+function followPorts(draft: Draft, { settings }: Manifest): void {
+  for (const setting of settings) {
+    const { name, description, default: address } = setting;
+    const port = portIn(setting);
+    const current = draft.value(name);
+    if (port === null || current === undefined) continue;
+    const before = draft.valueBefore(port);
+    const after = draft.value(port);
+    const isSettled = current === address || draft.given.has(name);
+    if (isSettled || before === undefined || before === after) continue;
+    const written = address.replace(`\${${port}}`, before);
+    if (current === written && draft.isAbove(port, name)) {
+      draft.change(name, description, address);
+    } else {
+      draft.notices.push(
+        `${name} in ${ENV_FILE} stays ${current}. Change it too if it should name the new ${port}.`,
+      );
+    }
+  }
+}
+
+/** Holds what a person set to what the settings of these modules allow. A problem never says the value. */
+export async function planSettings(
+  draft: Draft,
+  added: readonly Manifest[],
+): Promise<void> {
+  const known = [...(await knownModules(draft)).values()];
+  const inProject = [...added, ...known.map(({ manifest }) => manifest)];
+  const groups = [
+    projectGroup(inProject, draft.state.gateway),
+    ...added.map(moduleGroup),
+  ];
+  const settings = new Map(
+    groups.flatMap((each) =>
+      each.settings.map((setting) => [setting.name, setting] as const),
+    ),
+  );
+  for (const [name, value] of draft.given) {
+    const setting = settings.get(name);
+    if (setting === undefined) {
+      const owner = known.find(({ manifest }) =>
+        ownVariablesOf(manifest).includes(name),
+      )?.manifest.name;
+      throw new Failure(
+        owner !== undefined && !added.some((each) => each.name === owner)
+          ? `${name} belongs to ${owner}. Name that module too.`
+          : `There is no setting named ${name} here. There are: ${[...settings.keys()].join(", ")}`,
+      );
+    }
+    const problem = problemWith(setting, value);
+    if (problem !== null) throw new Failure(`${problem}. Nothing was written.`);
+    draft.variable(name, setting.description, () => value);
+  }
+  for (const name of draft.given.keys()) {
+    const setting = settings.get(name);
+    if (setting === undefined) continue;
+    const partner = setting.with;
+    if (draft.value(name) && partner && !draft.value(partner)) {
+      throw new Failure(
+        `${name} needs ${partner} as well. Nothing was written.`,
+      );
+    }
+    if (name.endsWith("_PORT")) {
+      const owner = draft.portOwner(draft.value(name) ?? "", name);
+      if (owner !== undefined) {
+        throw new Failure(
+          `Port ${draft.value(name)} is taken by ${owner}. Choose another for ${name}.`,
+        );
+      }
+    }
+  }
+  for (const manifest of added) followPorts(draft, manifest);
+}
+
+/** Says which names hold a secret. One that neither this package nor `chosen` knows is judged by how it reads. */
+export async function secretNames(
+  chosen: readonly LoadedManifest[],
+): Promise<(name: string) => boolean> {
+  const builtIn = openRegistry(undefined);
+  const { modules } = await builtIn.index();
+  const manifests = await Promise.all(
+    modules.map(({ name }) => loadManifest(name, builtIn)),
+  );
+  const settingsOf = (loaded: readonly LoadedManifest[]) =>
+    loaded.flatMap(({ manifest }) => moduleGroup(manifest).settings);
+  const isSecret = new Map(
+    settingsOf(manifests).map(({ name, secret }) => [name, secret] as const),
+  );
+  // One from elsewhere can only add to the secrets.
+  for (const { name, secret } of settingsOf(chosen)) {
+    if (secret) isSecret.set(name, true);
+  }
+  return (name) => isSecret.get(name) ?? SECRET_NAME.test(name);
+}
+
+export interface Todo {
+  readonly missing: readonly Missing[];
+  readonly afterwards: Manifest["afterwards"];
+}
+
+/** What the project's own modules still wait for, once the draft is written. */
+export async function todoOf(
+  draft: Draft,
+  added: readonly LoadedManifest[],
+): Promise<Todo> {
+  const known = [...(await knownModules(draft)).values()];
+  return {
+    missing: known.flatMap(({ manifest }) =>
+      missingIn(manifest, (name) => draft.value(name)),
+    ),
+    afterwards: added
+      .filter(isBuiltIn)
+      .flatMap(({ manifest }) => manifest.afterwards),
+  };
+}
+
+export async function manifestsOf(draft: Draft): Promise<Manifest[]> {
+  return [...(await knownModules(draft)).values()].map(
+    ({ manifest }) => manifest,
+  );
+}
+
 /** Everything one command changes in the list of modules. Answers what it adds, which may be more than was chosen. */
 export async function planModules(
   draft: Draft,
@@ -464,16 +717,31 @@ export async function planModules(
   const signInNow = () => JSON.stringify(signInOf(draft));
   const recorded = signInNow();
   await restoreSignIn(draft);
+  await adviseOnUnused(draft, CORE_COMPOSE_FILE, [POSTGRES_PORT]);
+  await adviseOnUnused(draft, GATEWAY_COMPOSE_FILE, [GATEWAY_PORT]);
+  for (const { manifest } of added) {
+    const names = moduleGroup(manifest).settings.map(({ name }) => name);
+    const shared = manifest.uses.filter((name) => name === ALLOWED_ORIGINS);
+    await adviseOnUnused(draft, `modules/${manifest.name}/${COMPOSE_FILE}`, [
+      ...names,
+      ...shared,
+    ]);
+  }
   // A project made by an earlier release has its core files.
   if (added.length && !draft.isNew) {
     draft.start();
+    await planProjectPort(draft, POSTGRES_PORT_SETTING, CORE_COMPOSE_FILE);
     await draft.writeCore();
   }
+  const listNow = () => Object.keys(draft.state.modules).join();
+  const list = listNow();
   const restored = signInNow();
   for (const name of removed) await planRemove(draft, name);
   // First, so the others are written for it at once.
   const signIn = added.filter(({ manifest }) => manifest.tokens);
-  const rest = added.filter(({ manifest }) => !manifest.tokens);
+  const rest = added.filter(
+    (each) => !each.manifest.tokens && !callsOthers(each),
+  );
   for (const each of [...signIn, ...rest]) await planAdd(draft, each);
   if (removed.length) await refuseUnmetNeeds(draft);
   const planned = signInNow();
@@ -483,6 +751,15 @@ export async function planModules(
       added.map(({ manifest }) => manifest.name),
     );
   }
+  await planCallers(draft, added, listNow() !== list);
+  await planSettings(
+    draft,
+    added.map(({ manifest }) => manifest),
+  );
+  refuseMovedKeys(
+    draft,
+    added.map(({ manifest }) => manifest),
+  );
   return added;
 }
 

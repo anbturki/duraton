@@ -251,6 +251,11 @@
               "hex",
               "base64url"
             ]
+          },
+          "mayGive": {
+            "default": false,
+            "description": "A person may give their own in place of the random one",
+            "type": "boolean"
           }
         },
         "required": [
@@ -281,7 +286,157 @@
           "default": {
             "type": "string",
             "maxLength": 200,
-            "pattern": "^[A-Za-z0-9_./:=@,+*-]*$"
+            "pattern": "^([A-Za-z0-9_./:=@,+*-]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+            "description": "May hold ${NAME} for a port of the module, so that an address follows it"
+          },
+          "accepts": {
+            "default": {
+              "kind": "text"
+            },
+            "description": "What it may hold, beside its default. Any text if left out",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "text"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "choice"
+                  },
+                  "options": {
+                    "minItems": 2,
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^[A-Za-z0-9_./:=@,+*-]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "options"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "number"
+                  },
+                  "minimum": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "maximum": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "minimum",
+                  "maximum"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "url"
+                  },
+                  "protocols": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "http",
+                        "https",
+                        "smtp",
+                        "smtps"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "protocols"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "urls"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "http or https addresses, split by commas"
+              }
+            ]
+          },
+          "secret": {
+            "default": false,
+            "description": "Never shown, and never taken from the command line itself",
+            "type": "boolean"
+          },
+          "required": {
+            "description": "What does not work until a person sets it. Said at the end of a setup for as long as it holds its default",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "more": {
+            "default": false,
+            "description": "Not in .env until a person sets it, and under More settings on the page",
+            "type": "boolean"
+          },
+          "with": {
+            "description": "Another setting of the module that must be set as well",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "alongside": {
+            "description": "Other settings of the module that change to these values when a person sets this one, unless they were changed before",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[A-Za-z0-9_./:=@,+*-]*$"
+            }
           },
           "replaces": {
             "default": [],
@@ -301,6 +456,166 @@
           "default"
         ],
         "additionalProperties": false
+      }
+    },
+    "checks": {
+      "default": [],
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "model-key"
+              },
+              "provider": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "anthropic, openai or compatible"
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "For compatible"
+              },
+              "model": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              }
+            },
+            "required": [
+              "kind",
+              "provider",
+              "key",
+              "url",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "smtp-login"
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "plaintextHosts": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "Servers that may be used without TLS, split by commas"
+              }
+            },
+            "required": [
+              "kind",
+              "url",
+              "plaintextHosts"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "s3"
+              },
+              "endpoint": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "region": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "bucket": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "accessKeyId": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "secretAccessKey": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              },
+              "pathStyle": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$",
+                "description": "A value, or ${NAME} for one of the module's own"
+              }
+            },
+            "required": [
+              "kind",
+              "endpoint",
+              "region",
+              "bucket",
+              "accessKeyId",
+              "secretAccessKey",
+              "pathStyle"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "Asks a provider whether what a person gave works, before it is written. For modules of this package"
+      }
+    },
+    "afterwards": {
+      "default": [],
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^https:\\/\\/[A-Za-z0-9.-]+(\\/[A-Za-z0-9_.~/#-]*)?$"
+          }
+        },
+        "required": [
+          "text",
+          "link"
+        ],
+        "additionalProperties": false,
+        "description": "A step after the start that no setting can do"
       }
     },
     "needs": {
@@ -711,6 +1026,39 @@
                 "lines"
               ],
               "additionalProperties": false
+            },
+            "reads": {
+              "description": "Settings that do nothing until the first file reads this variable. They are refused while a person's own file does not, with what to change in it",
+              "type": "object",
+              "properties": {
+                "variable": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "settings": {
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[A-Z][A-Z0-9_]*$"
+                  }
+                },
+                "change": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+                }
+              },
+              "required": [
+                "variable",
+                "settings",
+                "change"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -720,6 +1068,41 @@
           ],
           "additionalProperties": false,
           "description": "A folder of the project that the container may read. It is the person's: nothing in it is replaced or removed. For modules of this package"
+        },
+        "whenAdded": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "env": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "pattern": "^([ !#%&()*+,\\-./0-9:;<=>?@A-Z[\\]^_a-z{|}~]|\\$\\{[A-Z][A-Z0-9_]*\\})*$"
+                }
+              }
+            },
+            "required": [
+              "env"
+            ],
+            "additionalProperties": false
+          },
+          "description": "More env for each other module that is in the project, by its name. A value may hold the names of that module and the shared ones. For modules of this package"
+        },
+        "callsThisMachine": {
+          "description": "A person may point it at a server on their own machine, as host.docker.internal, which Docker on Linux knows only when told",
+          "type": "boolean"
         }
       },
       "required": [

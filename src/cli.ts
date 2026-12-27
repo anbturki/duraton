@@ -4,10 +4,23 @@ import { resolve } from "node:path";
 import confirm from "@inquirer/confirm";
 import { Command } from "commander";
 import packageJson from "../package.json" with { type: "json" };
-import { isBuiltIn, planGateway, planInit, planModules } from "./commands.ts";
+import { forgetEnvFiles } from "./bun-env.ts";
+import { CHECK_RESULT, type Checked, checkKeys } from "./check/index.ts";
+import {
+  isBuiltIn,
+  manifestsOf,
+  planGateway,
+  planInit,
+  planModules,
+  planSettings,
+  requireProject,
+  secretNames,
+  todoOf,
+} from "./commands.ts";
 import { BUILT_IN, COMPOSE_FILE, GATEWAY, PRODUCT } from "./constants.ts";
-import { CHANGE, Draft, imageIn } from "./draft.ts";
+import { CHANGE, Draft, type Given, imageIn } from "./draft.ts";
 import { Failure, visible } from "./failure.ts";
+import { type GivenOptions, readGiven } from "./given.ts";
 import { readProjectFile } from "./project-files.ts";
 import { openBrowser } from "./setup/open-browser.ts";
 import { SetupProject, setupFolder } from "./setup/project.ts";
@@ -15,10 +28,12 @@ import { serveSetup } from "./setup/server.ts";
 import {
   heading,
   say,
+  sayChecked,
   sayDiff,
   sayModule,
   sayNext,
   sayPlan,
+  sayTodo,
   sayWarnings,
 } from "./show.ts";
 import { type LoadedManifest, loadManifest, openRegistry } from "./source.ts";
@@ -29,9 +44,11 @@ const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 /** Node and this file. */
 const ARGUMENTS_BEFORE_COMMAND = 2;
 
-interface WriteOptions {
+interface WriteOptions extends GivenOptions {
   readonly yes?: boolean;
   readonly overwrite?: boolean;
+  /** False with --no-check. */
+  readonly check?: boolean;
 }
 
 interface AddOptions extends WriteOptions {
@@ -84,11 +101,41 @@ async function keptPaths(
   return kept;
 }
 
+const given = async (
+  options: GivenOptions,
+  chosen: readonly LoadedManifest[],
+): Promise<Given> => readGiven(options, await secretNames(chosen));
+
+/** A key that is refused ends the command. When nobody could be asked, the person says whether to go on. */
+async function tryKeys(draft: Draft, options: WriteOptions): Promise<void> {
+  if (options.check === false || !draft.given.size) return;
+  const checked = await checkKeys(draft, await manifestsOf(draft), true);
+  sayChecked(checked);
+  const problem = (result: Checked["result"]) =>
+    checked.find((each) => each.result === result);
+  const refused = problem(CHECK_RESULT.refused);
+  if (refused) {
+    const names = refused.names.filter((name) => draft.given.has(name));
+    throw new Failure(
+      `Nothing was written. Look at ${names.join(", ")} and run the command again.`,
+    );
+  }
+  if (!problem(CHECK_RESULT.unreachable)) return;
+  const message = "Go on without knowing whether the key works?";
+  const goesOn =
+    isInteractive() && (await confirm({ message, default: false }));
+  if (goesOn) return;
+  throw new Failure(
+    "Nothing was written. Try again later, or add --no-check to go on without asking the provider.",
+  );
+}
+
 async function carryOut(
   draft: Draft,
   options: AddOptions,
   added: readonly LoadedManifest[],
 ): Promise<boolean> {
+  await tryKeys(draft, options);
   for (const path of draft.keptEdits) {
     const isRemoved = draft.changes.some((each) => each.path === path);
     if (!isRemoved) say(`Your changes to ${path} are kept.`);
@@ -120,26 +167,46 @@ const projectRoot = () => realpath(process.cwd());
 async function init(folder: string | undefined, options: WriteOptions) {
   if (folder !== undefined) await mkdir(resolve(folder), { recursive: true });
   const root = await realpath(resolve(folder ?? "."));
-  const draft = await Draft.open(root);
+  const draft = await Draft.open(root, await given(options, []));
   await planInit(draft);
+  await planSettings(draft, []);
   const isWritten = await carryOut(draft, { ...options, yes: true }, []);
   if (isWritten) say("Next: add a module, for example: add pgchannel");
 }
 
 async function add(names: readonly string[], options: AddOptions) {
-  const draft = await Draft.open(await projectRoot());
   const registry = openRegistry(options.registry);
   const chosen: LoadedManifest[] = [];
   for (const name of new Set(names)) {
-    if (name === GATEWAY) {
-      planGateway(draft);
-      continue;
-    }
-    chosen.push(await loadManifest(name, registry));
+    if (name !== GATEWAY) chosen.push(await loadManifest(name, registry));
   }
+  const draft = await Draft.open(
+    await projectRoot(),
+    await given(options, chosen),
+  );
+  if (names.includes(GATEWAY)) await planGateway(draft);
   const added = await planModules(draft, chosen);
   await draft.writeGateway();
-  if (await carryOut(draft, options, added)) sayNext(added);
+  const isWritten = await carryOut(draft, options, added);
+  if (!isWritten && !draft.isEmpty) return;
+  if (isWritten) sayNext(added);
+  sayTodo(await todoOf(draft, added));
+}
+
+/** Tries every key of the project, and says what is still missing. */
+async function check() {
+  const draft = await Draft.open(await projectRoot());
+  requireProject(draft);
+  const checked = await checkKeys(draft, await manifestsOf(draft), false);
+  sayChecked(checked);
+  const todo = await todoOf(draft, []);
+  sayTodo(todo);
+  if (!checked.length && !todo.missing.length) say("Nothing is missing.");
+  const isBad = checked.some(
+    ({ result }) =>
+      result === CHECK_RESULT.refused || result === CHECK_RESULT.unreachable,
+  );
+  if (isBad) process.exitCode = EXIT_REFUSED;
 }
 
 async function remove(names: readonly string[], options: WriteOptions) {
@@ -225,10 +292,27 @@ async function setup(
   process.exit();
 }
 
+forgetEnvFiles();
+
 // Windows looks for a program in the current folder before PATH, and a project could hold a docker.exe of its own.
 if (process.platform === "win32") {
   process.env.NoDefaultCurrentDirectoryInExePath = "1";
 }
+
+const gather = (entry: string, earlier: readonly string[] = []) => [
+  ...earlier,
+  entry,
+];
+const SET = [
+  "--set <NAME=value>",
+  "set a name of .env, such as a port. Again for more. Not for secrets",
+  gather,
+] as const;
+const SET_FILE = [
+  "--set-file <NAME=file>",
+  "the same from a file, for secrets. - asks for it, or reads a pipe",
+  gather,
+] as const;
 
 const program = new Command(PRODUCT)
   .description(packageJson.description)
@@ -250,6 +334,7 @@ program
   .description("Start a project: Postgres and an empty list of modules")
   .argument("[folder]", "default: this folder")
   .option("--overwrite", "replace files you changed")
+  .option(...SET)
   .action(init);
 
 program
@@ -265,7 +350,17 @@ program
     "agree to these exact manifests from another registry",
   )
   .option("--overwrite", "replace files you changed")
+  .option(...SET)
+  .option(...SET_FILE)
+  .option("--no-check", "do not ask providers whether the keys work")
   .action(add);
+
+program
+  .command("check")
+  .description(
+    "Try the project's keys at their providers and list what is missing",
+  )
+  .action(check);
 
 program
   .command("list")

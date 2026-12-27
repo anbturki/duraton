@@ -29,6 +29,103 @@
     "extensions": ["pg_trgm"]
   },
   "uses": ["SECRET_KEY", "JWT_SECRET", "ALLOWED_ORIGINS"],
+  "settings": [
+    {
+      "name": "ROWSEEK_OPENAI_API_KEY",
+      "description": "Your key at OpenAI, for search by meaning. Search by words needs none",
+      "default": "",
+      "secret": true
+    },
+    {
+      "name": "ROWSEEK_SELF_HOSTED_EMBEDDING_URL",
+      "description": "Your own server for search by meaning, such as Ollama at http://host.docker.internal:11434",
+      "default": "",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSEEK_DEFAULT_LANGUAGE",
+      "description": "The language of an index that names none. simple is for any",
+      "default": "simple",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "arabic",
+          "armenian",
+          "basque",
+          "catalan",
+          "danish",
+          "dutch",
+          "english",
+          "estonian",
+          "finnish",
+          "french",
+          "german",
+          "greek",
+          "hindi",
+          "hungarian",
+          "indonesian",
+          "irish",
+          "italian",
+          "lithuanian",
+          "nepali",
+          "norwegian",
+          "portuguese",
+          "romanian",
+          "russian",
+          "serbian",
+          "simple",
+          "spanish",
+          "swedish",
+          "tamil",
+          "turkish",
+          "yiddish"
+        ]
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSEEK_MAX_RESULT_LIMIT",
+      "description": "The most results in one answer",
+      "default": "100",
+      "accepts": {
+        "kind": "number",
+        "minimum": 20,
+        "maximum": 1000
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSEEK_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
+  "checks": [
+    {
+      "kind": "model-key",
+      "provider": "openai",
+      "key": "${ROWSEEK_OPENAI_API_KEY}",
+      "url": "",
+      "model": ""
+    }
+  ],
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/rowseek",
@@ -50,7 +147,12 @@
       "SEARCH_JWT_ALLOWED_ROLES": "authenticated",
       "SEARCH_JWT_DEFAULT_ROLE": "authenticated",
       "SEARCH_ANONYMOUS_ROLE": "anon",
-      "SEARCH_CORS_ORIGINS": "${ALLOWED_ORIGINS}"
+      "SEARCH_CORS_ORIGINS": "${ALLOWED_ORIGINS}",
+      "SEARCH_OPENAI_API_KEY": "${ROWSEEK_OPENAI_API_KEY}",
+      "SEARCH_SELF_HOSTED_EMBEDDING_URL": "${ROWSEEK_SELF_HOSTED_EMBEDDING_URL}",
+      "SEARCH_DEFAULT_LANGUAGE": "${ROWSEEK_DEFAULT_LANGUAGE}",
+      "SEARCH_MAX_RESULT_LIMIT": "${ROWSEEK_MAX_RESULT_LIMIT}",
+      "SEARCH_LOG_LEVEL": "${ROWSEEK_LOG_LEVEL}"
     },
     "keySet": {
       "omit": ["SEARCH_JWT_SECRET"],
@@ -60,7 +162,8 @@
         "SEARCH_JWT_ISSUER": "${TOKEN_ISSUER}",
         "SEARCH_JWT_AUDIENCE": "${TOKEN_AUDIENCE}"
       }
-    }
+    },
+    "callsThisMachine": true
   },
   "routes": [
     {

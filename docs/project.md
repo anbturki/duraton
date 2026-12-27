@@ -21,9 +21,10 @@
 | `AGENTPORCH_APP_KEY`    | Your servers only, to start agents for any user                                                         |
 | `AGENTPORCH_ADMIN_KEY`  | You, to see every run and decide every approval                                                         |
 | `ROWPAST_APP_KEY`       | Your servers only, to read all history, restore rows and write activity                                 |
+| `PANEHATCH_PASSWORD`    | You, to sign in to the admin page. It reaches the modules through their server keys                     |
 | `JWT_SECRET`            | Nobody. Your server signs users' tokens with it. Not used with rowsignin                                |
 
-`.env` is written once. The tool adds names to it and never changes or prints one. A variable of the same name in your shell takes its place in Compose, so keep these names out of your shell.
+The tool adds names to `.env`. It changes a value only when you give a new one, or when an address follows a port you change, and never prints a secret. A variable of the same name in your shell takes its place in Compose, so keep these names out of your shell.
 
 ## One token for a user
 
@@ -47,10 +48,10 @@ Add rowsignin, and there is no sign-in to write and no key to copy. These module
 | Your server signs tokens        | rowsignin does. Your server checks them the same way as the modules |
 | A leaked `JWT_SECRET` signs any | The key that signs stays in rowsignin's own tables, sealed          |
 
-- **Emails are not sent yet.** They stay in a local mailbox at `http://127.0.0.1:3842`. Open it as `mail`, with `ROWSIGNIN_MAIL_PASSWORD`. Whoever reads it can sign in as anyone. Before real people sign up, set `ROWSIGNIN_SMTP_URL` and `ROWSIGNIN_EMAIL_FROM`.
-- **Email leaves unencrypted only to the servers in `ROWSIGNIN_SMTP_ALLOW_PLAINTEXT`**, at first the local mailbox alone. For a server outside the project, set it to `false`. A project made before has `true`, which allows every server: after you update, change it to `rowsignin-mail` while you use the local mailbox, or to `false` with your own mail server.
+- **Emails are not sent yet.** They stay in a local mailbox at `http://127.0.0.1:3842`. Open it as `mail`, with `ROWSIGNIN_MAIL_PASSWORD`. Whoever reads it can sign in as anyone. Before real people sign up, set `ROWSIGNIN_SMTP_URL` and `ROWSIGNIN_EMAIL_FROM`: `add rowsignin --set-file ROWSIGNIN_SMTP_URL=- --set ROWSIGNIN_EMAIL_FROM=auth@example.com` tries the login first.
+- **Email leaves unencrypted only to the servers in `ROWSIGNIN_SMTP_ALLOW_PLAINTEXT`**, at first the local mailbox alone. For a server outside the project it is `false`, which `--set-file ROWSIGNIN_SMTP_URL=-` also sets for you. A project made before has `true`, which allows every server: after you update, change it to `rowsignin-mail` while you use the local mailbox, or to `false` with your own mail server.
 - **Your app's address** goes in `ROWSIGNIN_REDIRECT_URLS`.
-- **`ROWSIGNIN_PUBLIC_URL` is in every token.** Change it when you change `ROWSIGNIN_PORT`, use the gateway or put it online, then run `docker compose up -d --wait`. Tokens made before stop working.
+- **`ROWSIGNIN_PUBLIC_URL` is in every token.** It follows `ROWSIGNIN_PORT`. Change it when you use the gateway or put it online, then run `docker compose up -d --wait`. Tokens made before stop working.
 - **After a sign-out** a token still works in the other modules until it ends, 10 minutes at most.
 - **`ROWSIGNIN_ADMIN_KEY` manages users** and can set anyone's password. `SECRET_KEY` cannot.
 - **Give containers of your own `cap_drop: [ALL]`.** The modules read the public keys over plain HTTP inside the project. Docker lets a container fake network addresses there unless you take that away.
@@ -115,7 +116,13 @@ FUNCTIONS_URL=http://127.0.0.1:3991 FUNCTIONS_ADMIN_KEY=$(grep ^FNPORCH_ADMIN_KE
 
 Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small agent in it. The folder is yours: the tool never changes or removes what is in it.
 
-1. Put your key at the model's provider in `.env` as `AGENTPORCH_MODEL_KEY`, then run `docker compose up -d --wait`.
+1. Add your key at the model's provider. It is tried there before it is written. Then run `docker compose up -d --wait`.
+
+   ```sh
+   npx @duraton/cli@next add agentporch --set-file AGENTPORCH_MODEL_KEY=-
+   ```
+
+   For another provider or model, add `--set AGENTPORCH_MODEL_PROVIDER=openai --set AGENTPORCH_MODEL_NAME=<model>`. To change the provider later, give its key again in the same command.
 2. Ask the agent:
 
    ```sh
@@ -128,8 +135,9 @@ Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small 
 
 - **The files run inside the server**, with its keys, and `DURARUN_API_KEY` is one of them. It opens all your workflows. Put only your own code there.
 - **`asCaller` reaches your tables as the user who asked**, so your row level security decides.
-- **For a model through modelwicket**, use the address `http://modelwicket:3880/v1`, and as `AGENTPORCH_MODEL_KEY` a key you made in modelwicket: [the code](https://github.com/anbturki/agentporch#with-a-real-model).
-- **durarun works on 8 runs at once.** For more, set `DURARUN_SCHEDULER_WORKERS` on `durarun` in `compose.override.yaml`.
+- **For a model through modelwicket**, set the provider `compatible`, `AGENTPORCH_MODEL_URL=http://modelwicket:3880/v1`, and as the key one you made in modelwicket. That key is not tried, as modelwicket is inside the project.
+- **An `agents/index.ts` made by an earlier release names its provider in the file**, so `--set` and the page refuse another provider, model or address until the file reads `MODEL_PROVIDER`. The refusal shows the lines to put in it.
+- **durarun works on 8 runs at once.** For more, set `DURARUN_SCHEDULER_WORKERS`.
 - **`remove durarun` is refused** while agentporch is here.
 
 ### History
@@ -143,7 +151,7 @@ Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small 
 - **mailwicket sends nothing until you add a provider**, with `MAILWICKET_ADMIN_KEY`: [how](https://github.com/anbturki/mailwicket#send-real-mail).
 - **To try it without real email**, use rowsignin's local mailbox: set `MAILWICKET_PRIVATE_SMTP_HOSTS=rowsignin-mail:1025` in `.env`, and add a provider with the host `rowsignin-mail`, the port `1025` and the security `none`.
 - **rowsignin does not send through mailwicket.** It has its own `ROWSIGNIN_SMTP_URL`.
-- **pgtally's alerts need an address.** Set `METERING_WEBHOOK_URL` and `METERING_WEBHOOK_SECRET` in `compose.override.yaml`, with the secret itself in `.env`: [settings](https://github.com/anbturki/pgtally/blob/main/docs/settings.md).
+- **pgtally's alerts need an address.** Set `PGTALLY_WEBHOOK_URL` and `PGTALLY_WEBHOOK_SECRET` together.
 
 ### Logs and failures
 
@@ -151,22 +159,50 @@ Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small 
 - **To read, make a key that can read**, with `FAULTLAMP_ADMIN_KEY`: [keys](https://github.com/anbturki/faultlamp/blob/main/docs/http-api.md#keys).
 - **It keeps 7 days and at most 10 GB.** Change `FAULTLAMP_RETENTION_DAYS` and `FAULTLAMP_MAX_DISK_MB` in `.env`.
 
+### The admin page
+
+panehatch shows the modules of the project on one page, at `http://127.0.0.1:3490`. Sign in with `PANEHATCH_PASSWORD` from `.env`.
+
+- **It holds the server keys of the modules it shows**, so whoever signs in can do what those keys can. The plan names them.
+- **It follows the project.** When you add or remove a module, its `compose.yaml` changes too, and the plan shows it.
+- **It answers only at `PANEHATCH_URL`**, which follows its port.
+
 ## Change something
 
-| To change                     | Do this                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------- |
-| A value                       | Edit `.env`, then `docker compose up -d --wait`                                 |
-| Any other setting of a module | Add it in `compose.override.yaml` at the root. The tool never touches that file |
-| A generated file              | Edit it. The tool keeps your version and shows you when it has a newer one      |
+| To change                  | Do this                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| A [setting](settings.md)   | `add <module> --set NAME=value`, the page, or `.env` in your editor. Then `docker compose up -d --wait` |
+| A setting not listed there | Add it in `compose.override.yaml` at the root. The tool never touches that file                         |
+| A generated file           | Edit it. The tool keeps your version and shows you when it has a newer one                              |
 
-For example, a longer limit on files in `compose.override.yaml`:
+For example, more time to finish a large upload, in `compose.override.yaml`:
 
 ```yaml
 services:
   pgbucket:
     environment:
-      STORAGE_MAX_FILE_SIZE_BYTES: 1073741824
+      STORAGE_UPLOAD_SESSION_TTL_HOURS: 48
 ```
+
+### A server on your own machine
+
+For a module, `localhost` is its own container. Write `host.docker.internal` for a model, mail or S3 server that runs on your machine. On Linux that server must also listen on Docker's address of the machine, often `172.17.0.1`, and not on `127.0.0.1` alone. The check runs on the machine itself, so it cannot tell.
+
+A model server that is not on your machine or a private address needs `https`, or the check does not send it the key.
+
+### Ports
+
+Every port is in `.env`: `POSTGRES_PORT`, `GATEWAY_PORT` and one for each module.
+
+```sh
+npx @duraton/cli@next add rowsignin --set ROWSIGNIN_PORT=4840
+docker compose up -d --wait
+```
+
+- **Addresses follow.** `ROWSIGNIN_PUBLIC_URL` is `http://127.0.0.1:${ROWSIGNIN_PORT}` until you set your own. One that you set is never changed.
+- **In a project from an earlier release**, the address is written out in `.env`. When you change the port with `--set` or on the page, an address that still has the old port comes along. When you edit `.env` yourself, change both.
+- **`POSTGRES_PORT` and `GATEWAY_PORT`** come to an older project the next time you run `add`. Set them with `add <any module> --set POSTGRES_PORT=4831` and `add gateway --set GATEWAY_PORT=4830`.
+- **A port that another part of the project has is refused.** One that another program on your machine has shows when Docker starts.
 
 Browsers may call from the origins in `ALLOWED_ORIGINS`. pgbucket keeps its own list on each bucket.
 
@@ -213,11 +249,11 @@ curl -X POST http://127.0.0.1:3834/v1/indexes/notes/rebuild -H "Authorization: B
 | `/agents`          | agentporch, with `/agents` taken off           |
 | `/v1/feedback/ses` | mailwicket, for the reports of Amazon SES only |
 
-modelwicket, askseal, pgtally and faultlamp have no path here, nor has the sending side of mailwicket: your programs call them at their own ports, and the page of askseal needs an address of its own. fnporch has none either: a page that a function serves could read what the browser keeps for the address people sign in at. Online, give it a host name of its own.
+modelwicket, askseal, pgtally, faultlamp and panehatch have no path here, nor has the sending side of mailwicket: your programs call them at their own ports, and the page of askseal needs an address of its own. fnporch has none either: a page that a function serves could read what the browser keeps for the address people sign in at. Online, give it a host name of its own.
 
 The gateway is the one part that sits between your app and a module. Leave it out and each module answers at its own port.
 
-Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC_URL`. Change them when your addresses change.
+Signed links and large uploads use `PGBUCKET_PUBLIC_URL` and `PGBUCKET_S3_PUBLIC_URL`. They follow their ports. Change them when you use the gateway or put it online.
 
 ## Modules that stay outside
 
@@ -234,7 +270,11 @@ What the tool writes is for your machine or one server.
 
 - Every port is bound to 127.0.0.1. Put a proxy with TLS in front, and set the public URLs in `.env`.
 - Back up the Postgres volume, the file volume and `.env`. What askseal, rowhook, modelwicket, fnporch, mailwicket, agentporch and rowsignin sealed cannot be read again without the keys in `.env`.
-- To use a bucket at a cloud provider, set the `STORAGE_S3_*` values in `compose.override.yaml`.
+- To use a bucket at a cloud provider, make it there and give its address and keys. They are tried first. Files already in the local bucket are not copied, and the local S3 server keeps running, unused.
+
+  ```sh
+  npx @duraton/cli@next add pgbucket --set PGBUCKET_S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com --set PGBUCKET_S3_PUBLIC_URL=https://s3.eu-central-1.amazonaws.com --set PGBUCKET_S3_REGION=eu-central-1 --set PGBUCKET_S3_BUCKET=<bucket> --set-file PGBUCKET_S3_ACCESS_KEY_ID=<file> --set-file PGBUCKET_S3_SECRET_ACCESS_KEY=<file>
+  ```
 - With fnporch, put the server's public address in `FNPORCH_OUTBOUND_DENY`, such as `203.0.113.7/32`, and give functions a host name of their own. Let your proxy pass on `/f/` alone: whoever reaches `/v1/` with the admin key can run code on your server.
 - pgchannel runs as one server for each database.
 - rowsignin counts tries by the caller's address. Behind your own proxy, everyone has the proxy's address and shares one limit. Send `/auth` straight to rowsignin's port, and add the address it sees your proxy at to `ROWSIGNIN_TRUSTED_PROXIES`.

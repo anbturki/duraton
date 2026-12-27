@@ -5,6 +5,7 @@
       "**",
       "!**/node_modules",
       "!dist",
+      "!docs/settings.md",
       "!registry/index.json",
       "!registry/schema"
     ]

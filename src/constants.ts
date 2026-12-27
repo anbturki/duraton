@@ -21,6 +21,31 @@ export const HEALTH_PROBE = {
 export const SECRET_ENCODINGS = ["hex", "base64url"] as const;
 export type SecretEncoding = (typeof SECRET_ENCODINGS)[number];
 
+/** What a setting may hold. The page draws a field for each, and one check reads them all. */
+export const SETTING_KIND = {
+  text: "text",
+  choice: "choice",
+  number: "number",
+  url: "url",
+  urls: "urls",
+} as const;
+
+export const URL_PROTOCOLS = ["http", "https", "smtp", "smtps"] as const;
+
+/** Who can say whether a key works. Each has one file in `src/check`. */
+export const CHECK_KIND = {
+  modelKey: "model-key",
+  smtpLogin: "smtp-login",
+  s3: "s3",
+} as const;
+export type CheckKind = (typeof CHECK_KIND)[keyof typeof CHECK_KIND];
+
+export const MODEL_PROVIDER = {
+  anthropic: "anthropic",
+  openai: "openai",
+  compatible: "compatible",
+} as const;
+
 export const DATABASE_PLACE = { app: "app", own: "own" } as const;
 
 /** Postgres roles a module's login may act as. `app` owns the project's tables. */
@@ -95,5 +120,14 @@ export const IMAGES = {
   caddy:
     "caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
 } as const;
+
+export const CORE_COMPOSE_FILE = "modules/core/compose.yaml";
+export const GATEWAY_COMPOSE_FILE = "modules/gateway/compose.yaml";
+
+export const POSTGRES_PORT = "POSTGRES_PORT";
+/** The name containers have for the machine they run on. */
+export const THIS_MACHINE = "host.docker.internal";
+export const GATEWAY_PORT = "GATEWAY_PORT";
+export const ALLOWED_ORIGINS = "ALLOWED_ORIGINS";
 
 export const DEFAULT_PORTS = { gateway: 3830, postgres: 3831 } as const;

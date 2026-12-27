@@ -44,8 +44,87 @@
   "settings": [
     {
       "name": "FNPORCH_OUTBOUND_DENY",
-      "description": "addresses no function may call, split by commas, such as your server's public one: 203.0.113.7/32",
+      "description": "Addresses no function may call, split by commas, such as your server's public one: 203.0.113.7/32",
       "default": ""
+    },
+    {
+      "name": "FNPORCH_OUTBOUND_ALLOW",
+      "description": "Private address ranges that functions may reach, split by commas, such as 10.0.5.0/24",
+      "default": "",
+      "more": true
+    },
+    {
+      "name": "FNPORCH_TIMEOUT_SECONDS",
+      "description": "Seconds a call may take",
+      "default": "30",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 900
+      },
+      "more": true
+    },
+    {
+      "name": "FNPORCH_MAX_CALLS",
+      "description": "Calls one function answers at once",
+      "default": "50",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "more": true
+    },
+    {
+      "name": "FNPORCH_IDLE_SECONDS",
+      "description": "Seconds without a call after which a function stops until the next one",
+      "default": "300",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 86400
+      },
+      "more": true
+    },
+    {
+      "name": "FNPORCH_REQUEST_MAX_MB",
+      "description": "The largest request, in MB",
+      "default": "10",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "more": true
+    },
+    {
+      "name": "FNPORCH_RUN_DAYS",
+      "description": "Days that runs and their logs are kept",
+      "default": "7",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "more": true
+    },
+    {
+      "name": "FNPORCH_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
     }
   ],
   "service": {
@@ -69,7 +148,14 @@
       "FUNCTIONS_ENCRYPTION_KEY": "${FNPORCH_ENCRYPTION_KEY}",
       "FUNCTIONS_JWT_SECRET": "${JWT_SECRET}",
       "FUNCTIONS_CORS_ORIGINS": "${ALLOWED_ORIGINS}",
-      "FUNCTIONS_OUTBOUND_DENY": "0.0.0.0/8,${FNPORCH_OUTBOUND_DENY}"
+      "FUNCTIONS_OUTBOUND_DENY": "0.0.0.0/8,${FNPORCH_OUTBOUND_DENY}",
+      "FUNCTIONS_OUTBOUND_ALLOW": "${FNPORCH_OUTBOUND_ALLOW}",
+      "FUNCTIONS_TIMEOUT_SECONDS": "${FNPORCH_TIMEOUT_SECONDS}",
+      "FUNCTIONS_MAX_CALLS": "${FNPORCH_MAX_CALLS}",
+      "FUNCTIONS_IDLE_SECONDS": "${FNPORCH_IDLE_SECONDS}",
+      "FUNCTIONS_REQUEST_MAX_MB": "${FNPORCH_REQUEST_MAX_MB}",
+      "FUNCTIONS_RUN_DAYS": "${FNPORCH_RUN_DAYS}",
+      "FUNCTIONS_LOG_LEVEL": "${FNPORCH_LOG_LEVEL}"
     },
     "keySet": {
       "omit": ["FUNCTIONS_JWT_SECRET"],

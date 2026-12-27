@@ -41,7 +41,33 @@
     {
       "name": "DURARUN_RETENTION_DAYS",
       "description": "Days finished runs are kept. 0 keeps them",
-      "default": "0"
+      "default": "0",
+      "accepts": {
+        "kind": "number",
+        "minimum": 0,
+        "maximum": 36500
+      }
+    },
+    {
+      "name": "DURARUN_SCHEDULER_WORKERS",
+      "description": "Runs the engine drives at once",
+      "default": "8",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "more": true
+    },
+    {
+      "name": "DURARUN_PROMETHEUS",
+      "description": "true serves numbers for Prometheus",
+      "default": "false",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
     }
   ],
   "service": {
@@ -63,7 +89,9 @@
       "DURARUN_DATABASE_URL": "postgres://durarun:${DURARUN_DB_PASSWORD}@postgres:5432/durarun?sslmode=disable",
       "DURARUN_API_KEYS": "default=${DURARUN_API_KEY}",
       "DURARUN_SECRET_KEY": "${DURARUN_SEAL_KEY}",
-      "DURARUN_RETENTION_MAX_AGE_DAYS": "${DURARUN_RETENTION_DAYS}"
+      "DURARUN_RETENTION_MAX_AGE_DAYS": "${DURARUN_RETENTION_DAYS}",
+      "DURARUN_SCHEDULER_WORKERS": "${DURARUN_SCHEDULER_WORKERS}",
+      "DURARUN_METRICS_PROMETHEUS_ENABLED": "${DURARUN_PROMETHEUS}"
     }
   },
   "routes": [

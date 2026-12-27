@@ -48,7 +48,7 @@ What it cannot do is judge the image. A container you agree to can reach the int
 2. Copy the manifest of the module closest to yours in `registry/modules/` and change it. [Manifest](manifest.md) explains each field.
 3. Get the digest: `docker buildx imagetools inspect <image>:<tag>`.
 4. Pick a default port no other manifest uses, and not 3830, 3831 or 3836 to 3839.
-5. Run `bun run registry`. It checks the manifest and writes `index.json`.
+5. Run `bun run registry`. It checks the manifest and writes `index.json` and [settings.md](settings.md).
 6. Add the module to `ALONE` in `test/stack.test.ts` and to the table in the README.
 7. Run `bun run test`.
 

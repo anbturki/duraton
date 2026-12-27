@@ -7,9 +7,11 @@ import type {
   ProgressView,
   ProjectView,
   ServiceState,
+  SettingsView,
 } from "../protocol.ts";
 import { calls, openSession, Refused } from "./calls.ts";
 import { type Button, button, el, outsideLink } from "./dom.ts";
+import { fieldRow } from "./fields.ts";
 
 const MODULES_PARAMETER = "modules";
 const PROGRESS_EVERY_MS = 1_500;
@@ -147,8 +149,8 @@ function chooseScreen(project: ProjectView, earlier?: Choice): void {
       hasGateway === project.hasGateway &&
       chosen.size === installed.length &&
       installed.every(({ name }) => chosen.has(name));
-    const [check, start] = page.querySelectorAll("button");
-    if (check) check.disabled = isSame;
+    const [next, start] = page.querySelectorAll("button");
+    if (next) next.disabled = isSame && !installed.length;
     if (start) start.disabled = !isSame;
   };
 
@@ -195,12 +197,14 @@ function chooseScreen(project: ProjectView, earlier?: Choice): void {
     note: "Nothing is written yet.",
     buttons: [
       {
-        text: "Check the files",
+        text: "Next: settings",
         isMain: true,
-        run: async () => {
-          const choice = { modules: [...chosen], gateway: hasGateway };
-          checkScreen(project, choice, await calls.plan(choice));
-        },
+        run: () =>
+          openSettings(project, {
+            modules: [...chosen],
+            gateway: hasGateway,
+            settings: earlier?.settings,
+          }),
       },
       ...(installed.length
         ? [{ text: "Start", run: () => startScreen() }]
@@ -208,6 +212,89 @@ function chooseScreen(project: ProjectView, earlier?: Choice): void {
     ],
   });
   update();
+}
+
+const openSettings = async (project: ProjectView, choice: Choice) =>
+  settingsScreen(project, choice, await calls.settings(choice));
+
+function settingsScreen(
+  project: ProjectView,
+  choice: Choice,
+  view: SettingsView,
+  unasked?: string,
+): void {
+  const offered = new Set(
+    view.groups.flatMap(({ settings }) => settings.map(({ name }) => name)),
+  );
+  const changed = new Map(
+    Object.entries(choice.settings ?? {}).filter(([name]) => offered.has(name)),
+  );
+  const answer = (isUnchecked: boolean): Choice => ({
+    modules: choice.modules,
+    gateway: choice.gateway,
+    settings: Object.fromEntries(changed),
+    isUnchecked,
+  });
+  const check = async (isUnchecked: boolean) => {
+    const next = answer(isUnchecked);
+    try {
+      checkScreen(project, next, await calls.plan(next));
+    } catch (error) {
+      if (!(error instanceof Refused && error.canSkip)) throw error;
+      settingsScreen(project, next, view, error.message);
+    }
+  };
+  const rows = view.groups.map(({ name, title, settings }) => {
+    const rowOf = (each: (typeof settings)[number]) => fieldRow(each, changed);
+    const more = settings.filter(({ isMore }) => isMore);
+    return el(
+      "section",
+      {},
+      el(
+        "h2",
+        {},
+        title,
+        name && name !== title ? el("code", {}, ` ${name}`) : null,
+      ),
+      ...settings.filter(({ isMore }) => !isMore).map(rowOf),
+      more.length
+        ? el(
+            "details",
+            {
+              className: "more",
+              open: more.some((each) => changed.has(each.name)),
+            },
+            el("summary", {}, "More settings"),
+            ...more.map(rowOf),
+          )
+        : null,
+    );
+  });
+  show({
+    title: "Settings",
+    content: [
+      el(
+        "p",
+        {},
+        "Everything here can stay as it is. Keys are tried at their provider before anything is written.",
+      ),
+      ...rows,
+    ],
+    note: "Nothing is written yet.",
+    buttons: [
+      {
+        text: "Check the files",
+        busyText: "Checking",
+        isMain: true,
+        run: () => check(false),
+      },
+      ...(unasked
+        ? [{ text: "Go on without the check", run: () => check(true) }]
+        : []),
+      { text: "Back", run: () => chooseScreen(project, answer(false)) },
+    ],
+  });
+  if (unasked) problemLine.textContent = unasked;
 }
 
 function fileRow(file: PlannedFile, replace: Set<string>): HTMLElement {
@@ -258,7 +345,7 @@ function checkScreen(
   const replace = new Set<string>();
   const back: Button = {
     text: "Back",
-    run: () => chooseScreen(project, choice),
+    run: () => openSettings(project, choice),
   };
   if (id === null) {
     show({
@@ -279,6 +366,7 @@ function checkScreen(
             `${plan.removed.join(", ")} will be removed. The data stays, so you can add it again.`,
           )
         : null,
+      ...plan.checked.map((each) => el("p", {}, each)),
       ...plan.notices.map((each) => el("p", {}, each)),
       el("h2", {}, "Files"),
       ...plan.files.map((each) => fileRow(each, replace)),
@@ -289,7 +377,8 @@ function checkScreen(
         el("code", {}, "modules.json"),
         ", which lists what was added.",
       ),
-      ...namesList("New in .env, made for you and never shown", plan.newNames),
+      ...namesList("New in .env, whose values are not shown", plan.newNames),
+      ...namesList("Changes in .env", plan.changedNames),
       ...namesList("Already in .env, used as they are", plan.keptNames),
     ],
     note: "The files are yours to read and edit.",
@@ -332,6 +421,35 @@ const namesList = (title: string, names: readonly string[]) =>
 /** For a shell, which reads nothing inside single quotes. */
 const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
+/** What the project does not have yet, and what no setting can do. */
+function todoList({ missing, afterwards }: ProjectView): HTMLElement[] {
+  if (!missing.length && !afterwards.length) return [];
+  return [
+    el("h2", {}, "Still to do"),
+    el(
+      "ul",
+      { className: "todo" },
+      ...missing.map(({ name, text }) =>
+        el("li", {}, el("code", {}, name), ` is not set. ${text}.`),
+      ),
+      ...afterwards.map(({ text, link }) =>
+        el("li", {}, `${text}. `, outsideLink(link, "How to")),
+      ),
+    ),
+  ];
+}
+
+function addMissing(project: ProjectView): Button[] {
+  if (!project.missing.length) return [];
+  const modules = project.modules
+    .filter(({ installed }) => installed !== null)
+    .map(({ name }) => name);
+  const choice = { modules, gateway: project.hasGateway };
+  return [
+    { text: "Open the settings", run: () => openSettings(project, choice) },
+  ];
+}
+
 function writtenScreen(project: ProjectView): void {
   show({
     title: "The files are written",
@@ -343,11 +461,13 @@ function writtenScreen(project: ProjectView): void {
         el("span", {}, `cd ${quoted(project.folder)}`),
         el("span", {}, "docker compose up -d --wait --remove-orphans"),
       ),
+      ...todoList(project),
     ],
     note: "The first start downloads the images.",
     buttons: [
       { text: "Start", isMain: true, run: startScreen },
-      { text: "Close", run: finish },
+      ...addMissing(project),
+      { text: "Close", run: () => finish(project) },
     ],
   });
 }
@@ -445,6 +565,7 @@ function runningScreen(project: ProjectView): void {
           ),
         ),
       ),
+      ...todoList(project),
       el(
         "p",
         {},
@@ -457,7 +578,8 @@ function runningScreen(project: ProjectView): void {
     ],
     note: "It keeps running when you close this.",
     buttons: [
-      { text: "Close", isMain: true, run: finish },
+      { text: "Close", isMain: true, run: () => finish(project) },
+      ...addMissing(project),
       {
         text: "Change modules",
         run: () => {
@@ -469,9 +591,17 @@ function runningScreen(project: ProjectView): void {
   });
 }
 
-async function finish(): Promise<void> {
+async function finish({ missing }: ProjectView): Promise<void> {
   await calls.finish();
-  showEnd("All set", "You can close this tab.");
+  if (!missing.length) {
+    showEnd("All set", "You can close this tab.");
+    return;
+  }
+  const names = missing.map(({ name }) => name).join(", ");
+  showEnd(
+    "Not everything is set",
+    `Missing: ${names}. To add it later, run the same command again. You can close this tab.`,
+  );
 }
 
 try {

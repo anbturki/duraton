@@ -31,23 +31,118 @@
     {
       "name": "PGBUCKET_S3_ACCESS_KEY_ID",
       "description": "The S3 server's access key id",
-      "bytes": 10
+      "bytes": 10,
+      "mayGive": true
     },
     {
       "name": "PGBUCKET_S3_SECRET_ACCESS_KEY",
-      "description": "The S3 server's secret"
+      "description": "The S3 server's secret",
+      "mayGive": true
     }
   ],
   "settings": [
     {
       "name": "PGBUCKET_PUBLIC_URL",
       "description": "Where clients reach the server. Signed links start with it",
-      "default": "http://127.0.0.1:3833"
+      "default": "http://127.0.0.1:${PGBUCKET_PORT}",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      }
     },
     {
       "name": "PGBUCKET_S3_PUBLIC_URL",
-      "description": "Where clients reach the S3 server. Large uploads go there directly",
-      "default": "http://127.0.0.1:3836"
+      "description": "Where clients reach the S3 server. Large uploads go there directly. With your own, its address again",
+      "default": "http://127.0.0.1:${PGBUCKET_S3_PORT}",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      }
+    },
+    {
+      "name": "PGBUCKET_S3_ENDPOINT",
+      "description": "The S3 server that holds the files. The one in this project, or https and your own",
+      "default": "http://pgbucket-s3:7070",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["https"]
+      },
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_S3_BUCKET",
+      "description": "The bucket at that server",
+      "default": "files",
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_S3_REGION",
+      "description": "The region of the bucket, by your provider's name for it",
+      "default": "us-east-1",
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_S3_FORCE_PATH_STYLE",
+      "description": "true puts the bucket in the path of the address, false in its host name",
+      "default": "true",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_MAX_FILE_SIZE_BYTES",
+      "description": "The largest file, in bytes",
+      "default": "52428800",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 5497558138880
+      },
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_PUBLIC_BUCKETS_ALLOWED",
+      "description": "false lets nobody make a bucket that anyone can read",
+      "default": "true",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_SIGNED_URL_DEFAULT_TTL_SECONDS",
+      "description": "Seconds a signed link works when nobody says how long",
+      "default": "900",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 604800
+      },
+      "more": true
+    },
+    {
+      "name": "PGBUCKET_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": ["trace", "debug", "info", "warn", "error", "fatal"]
+      },
+      "more": true
+    }
+  ],
+  "checks": [
+    {
+      "kind": "s3",
+      "endpoint": "${PGBUCKET_S3_ENDPOINT}",
+      "region": "${PGBUCKET_S3_REGION}",
+      "bucket": "${PGBUCKET_S3_BUCKET}",
+      "accessKeyId": "${PGBUCKET_S3_ACCESS_KEY_ID}",
+      "secretAccessKey": "${PGBUCKET_S3_SECRET_ACCESS_KEY}",
+      "pathStyle": "${PGBUCKET_S3_FORCE_PATH_STYLE}"
     }
   ],
   "service": {
@@ -70,14 +165,18 @@
       "STORAGE_SECRET_KEYS": "server=${SECRET_KEY}",
       "STORAGE_PUBLISHABLE_KEYS": "app=${PUBLISHABLE_KEY}",
       "STORAGE_JWT_SECRET": "${JWT_SECRET}",
-      "STORAGE_S3_BUCKET": "files",
-      "STORAGE_S3_REGION": "us-east-1",
+      "STORAGE_S3_BUCKET": "${PGBUCKET_S3_BUCKET}",
+      "STORAGE_S3_REGION": "${PGBUCKET_S3_REGION}",
       "STORAGE_S3_ACCESS_KEY_ID": "${PGBUCKET_S3_ACCESS_KEY_ID}",
       "STORAGE_S3_SECRET_ACCESS_KEY": "${PGBUCKET_S3_SECRET_ACCESS_KEY}",
-      "STORAGE_S3_ENDPOINT": "http://pgbucket-s3:7070",
+      "STORAGE_S3_ENDPOINT": "${PGBUCKET_S3_ENDPOINT}",
       "STORAGE_S3_PUBLIC_ENDPOINT": "${PGBUCKET_S3_PUBLIC_URL}",
-      "STORAGE_S3_FORCE_PATH_STYLE": "true",
-      "STORAGE_PLAINTEXT_HOSTS": "postgres,pgbucket-s3"
+      "STORAGE_S3_FORCE_PATH_STYLE": "${PGBUCKET_S3_FORCE_PATH_STYLE}",
+      "STORAGE_PLAINTEXT_HOSTS": "postgres,pgbucket-s3",
+      "STORAGE_MAX_FILE_SIZE_BYTES": "${PGBUCKET_MAX_FILE_SIZE_BYTES}",
+      "STORAGE_PUBLIC_BUCKETS_ALLOWED": "${PGBUCKET_PUBLIC_BUCKETS_ALLOWED}",
+      "STORAGE_SIGNED_URL_DEFAULT_TTL_SECONDS": "${PGBUCKET_SIGNED_URL_DEFAULT_TTL_SECONDS}",
+      "LOG_LEVEL": "${PGBUCKET_LOG_LEVEL}"
     },
     "keySet": {
       "omit": ["STORAGE_JWT_SECRET"],
@@ -87,7 +186,8 @@
         "STORAGE_JWT_AUDIENCE": "${TOKEN_AUDIENCE}",
         "STORAGE_PLAINTEXT_HOSTS": "postgres,pgbucket-s3,${KEY_SET_HOST}"
       }
-    }
+    },
+    "callsThisMachine": true
   },
   "companions": [
     {

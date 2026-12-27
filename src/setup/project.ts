@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { planGateway, planInit, planModules } from "../commands.ts";
+import { CHECK_RESULT, checkKeys } from "../check/index.ts";
+import {
+  manifestsOf,
+  planGateway,
+  planInit,
+  planModules,
+  todoOf,
+  withNeeded,
+} from "../commands.ts";
 import {
   BUILT_IN,
   DEFAULT_PORTS,
@@ -9,11 +17,17 @@ import {
   LOCK_FILE,
   MODULE_KINDS,
   type ModuleKind,
+  SETTING_KIND,
   STATE_FILE,
 } from "../constants.ts";
 import { CHANGE, Draft, type FileChange } from "../draft.ts";
 import { Failure, visible } from "../failure.ts";
-import { portVariableOf } from "../manifest.ts";
+import {
+  portVariableOf,
+  replaceReferences,
+  type Setting,
+} from "../manifest.ts";
+import { missingIn, moduleGroup, portIn, projectGroup } from "../settings.ts";
 import { diffOf } from "../show.ts";
 import { type LoadedManifest, loadManifest, openRegistry } from "../source.ts";
 import type {
@@ -23,6 +37,8 @@ import type {
   PlannedFile,
   PlanView,
   ProjectView,
+  SettingsView,
+  SettingView,
 } from "./protocol.ts";
 
 const NEW_FOLDER = "my-backend";
@@ -53,6 +69,9 @@ export async function setupFolder(given: string | undefined): Promise<string> {
   return isUsable ? here : realFolder(join(here, NEW_FOLDER));
 }
 
+/** A provider could not be asked, and the person may go on without. */
+export class Unasked extends Failure {}
+
 const localAddress = (port: string | number) => `http://127.0.0.1:${port}`;
 
 export class SetupProject {
@@ -80,11 +99,13 @@ export class SetupProject {
     ]);
     const installed = draft.state.modules;
     const names = known.map(({ manifest }) => manifest.name);
+    const mine = known.filter(({ manifest }) => installed[manifest.name]);
+    const { missing, afterwards } = await todoOf(draft, mine);
     return {
       folder: visible(this.root),
       modules: known.map(({ manifest }): ModuleView => {
         const { name, title, description, ability, client } = manifest;
-        const mine = installed[name];
+        const here = installed[name];
         const port = draft.value(portVariableOf(name));
         return {
           name,
@@ -92,9 +113,9 @@ export class SetupProject {
           sentence: ability?.sentence ?? description,
           docs: manifest.links.docs,
           version: manifest.version,
-          installed: mine?.version ?? null,
+          installed: here?.version ?? null,
           hasRoute: manifest.routes.length > 0,
-          address: mine && port ? localAddress(port) : null,
+          address: here && port ? localAddress(port) : null,
           install: client
             ? `npm install ${client.package}@${client.version}`
             : null,
@@ -105,33 +126,92 @@ export class SetupProject {
       gatewayAddress: draft.state.gateway
         ? localAddress(draft.value("GATEWAY_PORT") ?? DEFAULT_PORTS.gateway)
         : null,
+      missing: missing.map(({ module, name, text }) => ({
+        module,
+        name,
+        text,
+      })),
+      afterwards,
+    };
+  }
+
+  private async chosen({ modules }: Choice): Promise<LoadedManifest[]> {
+    const known = await this.known();
+    const isKnown = (name: string) =>
+      known.some(({ manifest }) => manifest.name === name);
+    if (!modules.every(isKnown)) {
+      throw new Failure("There is no module with that name");
+    }
+    return known.filter(({ manifest }) => modules.includes(manifest.name));
+  }
+
+  /** What can be set for a choice, with what `.env` holds. No secret is in it. */
+  async settings(choice: Choice): Promise<SettingsView> {
+    const draft = await Draft.open(this.root);
+    const chosen = await this.chosen(choice);
+    const needed = await withNeeded(draft, chosen);
+    const manifests = needed.map(({ manifest }) => manifest);
+    const groups = [
+      ...manifests.map((manifest) => ({
+        ...moduleGroup(manifest),
+        missing: missingIn(manifest, (name) => draft.value(name)),
+      })),
+      { ...projectGroup(manifests, choice.gateway), missing: [] },
+    ];
+    const defaults = new Map(
+      groups.flatMap(({ settings }) =>
+        settings.map((each) => [each.name, each.default] as const),
+      ),
+    );
+    const read = (name: string) =>
+      draft.value(name) ?? defaults.get(name) ?? "";
+    return {
+      groups: groups.map(({ module, title, settings, missing }) => ({
+        name: module ?? "",
+        title,
+        settings: settings.map((each) =>
+          settingView(
+            each,
+            read,
+            missing.find(({ name }) => name === each.name)?.text ?? null,
+          ),
+        ),
+      })),
     };
   }
 
   /** Works out what the choice would change. Modules already here stay at their version. */
   async plan(choice: Choice): Promise<PlanView> {
     this.open = null;
+    const chosen = await this.chosen(choice);
     const known = await this.known();
-    const unknown = choice.modules.some(
-      (name) => !known.some(({ manifest }) => manifest.name === name),
-    );
-    if (unknown) throw new Failure("There is no module with that name");
-    const draft = await Draft.open(this.root);
+    const given = new Map(Object.entries(choice.settings ?? {}));
+    const draft = await Draft.open(this.root, given);
     const isHere = (name: string) => Object.hasOwn(draft.state.modules, name);
     const removed = known
       .filter(({ source }) => source === BUILT_IN)
       .map(({ manifest }) => manifest.name)
       .filter((name) => isHere(name) && !choice.modules.includes(name));
-    const added = known.filter(
-      ({ manifest }) =>
-        choice.modules.includes(manifest.name) && !isHere(manifest.name),
+    // One that is here is written again only for a setting its file may not have yet.
+    const isSet = ({ manifest }: LoadedManifest) =>
+      moduleGroup(manifest).settings.some(({ name }) => given.has(name));
+    const added = chosen.filter(
+      (each) => !isHere(each.manifest.name) || isSet(each),
     );
+    for (const { manifest } of added.filter(isSet)) {
+      const earlier = draft.state.modules[manifest.name]?.version;
+      if (earlier === undefined || earlier === manifest.version) continue;
+      draft.notices.push(
+        `${manifest.name} goes from ${earlier} to ${manifest.version} with this.`,
+      );
+    }
 
     if (draft.isNew) await planInit(draft);
-    if (choice.gateway) planGateway(draft);
+    if (choice.gateway) await planGateway(draft);
     else if (draft.state.gateway) removed.push(GATEWAY);
     await planModules(draft, added, removed);
     await draft.writeGateway();
+    const checked = await this.tryKeys(draft, choice);
 
     const id = draft.isEmpty ? null : randomUUID();
     if (id !== null) this.open = { id, draft };
@@ -141,10 +221,23 @@ export class SetupProject {
         plannedFile(draft, each),
       ),
       newNames: draft.newVariables.map(({ name }) => name),
+      changedNames: draft.changedVariables.map(({ name }) => name),
       keptNames: draft.keptVariables,
+      checked,
       removed,
       notices: draft.notices.map(visible),
     };
+  }
+
+  private async tryKeys(draft: Draft, choice: Choice): Promise<string[]> {
+    if (choice.isUnchecked) return [];
+    const checked = await checkKeys(draft, await manifestsOf(draft), true);
+    const words = checked.map(({ module, text }) => `${module}: ${text}.`);
+    const isAny = (result: string) =>
+      checked.some((each) => each.result === result);
+    if (isAny(CHECK_RESULT.refused)) throw new Failure(words.join("\n"));
+    if (isAny(CHECK_RESULT.unreachable)) throw new Unasked(words.join("\n"));
+    return words;
   }
 
   /** Writes the plan that was shown, once. */
@@ -175,6 +268,39 @@ export class SetupProject {
   async ports(): Promise<Map<string, string>> {
     return (await Draft.open(this.root)).usedPorts();
   }
+}
+
+const FIELD_OF = {
+  [SETTING_KIND.text]: "text",
+  [SETTING_KIND.choice]: "choice",
+  [SETTING_KIND.number]: "number",
+  [SETTING_KIND.url]: "text",
+  [SETTING_KIND.urls]: "text",
+} as const;
+
+function settingView(
+  setting: Setting,
+  read: (name: string) => string,
+  missing: string | null,
+): SettingView {
+  const { name, description, accepts, secret } = setting;
+  const value = read(name);
+  const port = portIn(setting);
+  const isDefault = value === setting.default;
+  return {
+    name,
+    description,
+    kind: FIELD_OF[accepts.kind],
+    options: accepts.kind === SETTING_KIND.choice ? accepts.options : [],
+    minimum: accepts.kind === SETTING_KIND.number ? accepts.minimum : null,
+    maximum: accepts.kind === SETTING_KIND.number ? accepts.maximum : null,
+    value: secret ? "" : visible(replaceReferences(value, read)),
+    isSecret: secret,
+    isSet: secret && value !== "" && !isDefault,
+    isMore: setting.more,
+    missing,
+    follows: port !== null && isDefault ? port : null,
+  };
 }
 
 function plannedFile(draft: Draft, each: FileChange): PlannedFile {

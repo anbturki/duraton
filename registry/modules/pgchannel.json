@@ -39,7 +39,55 @@
     {
       "name": "PGCHANNEL_PUBLIC_CHANNELS",
       "description": "true lets anyone with a key join and send on channels that are not private",
-      "default": "false"
+      "default": "false",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      }
+    },
+    {
+      "name": "PGCHANNEL_MAX_CONNECTIONS",
+      "description": "Open connections. The last tenth is kept for secret keys",
+      "default": "10000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000000
+      },
+      "more": true
+    },
+    {
+      "name": "PGCHANNEL_MAX_CHANNELS_PER_CONNECTION",
+      "description": "Channels one connection may join",
+      "default": "100",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "more": true
+    },
+    {
+      "name": "PGCHANNEL_MAX_BROADCAST_PAYLOAD_KIB",
+      "description": "The largest message, in KiB",
+      "default": "256",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      "more": true
+    },
+    {
+      "name": "PGCHANNEL_MAX_MESSAGES_PER_SECOND",
+      "description": "Messages the server takes in a second",
+      "default": "10000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000000
+      },
+      "more": true
     }
   ],
   "setup": {
@@ -68,7 +116,11 @@
       "PGCHANNEL_SECRET_KEYS": "${SECRET_KEY}",
       "PGCHANNEL_JWT_SECRET": "${JWT_SECRET}",
       "PGCHANNEL_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
-      "PGCHANNEL_ALLOW_PUBLIC_CHANNELS": "${PGCHANNEL_PUBLIC_CHANNELS}"
+      "PGCHANNEL_ALLOW_PUBLIC_CHANNELS": "${PGCHANNEL_PUBLIC_CHANNELS}",
+      "PGCHANNEL_MAX_CONNECTIONS": "${PGCHANNEL_MAX_CONNECTIONS}",
+      "PGCHANNEL_MAX_CHANNELS_PER_CONNECTION": "${PGCHANNEL_MAX_CHANNELS_PER_CONNECTION}",
+      "PGCHANNEL_MAX_BROADCAST_PAYLOAD_KIB": "${PGCHANNEL_MAX_BROADCAST_PAYLOAD_KIB}",
+      "PGCHANNEL_MAX_MESSAGES_PER_SECOND": "${PGCHANNEL_MAX_MESSAGES_PER_SECOND}"
     },
     "keySet": {
       "omit": ["PGCHANNEL_JWT_SECRET"],
