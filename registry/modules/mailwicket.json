@@ -42,6 +42,73 @@
       "name": "MAILWICKET_PRIVATE_SMTP_HOSTS",
       "description": "SMTP servers on your own network, each with its port, such as mailpit:1025",
       "default": ""
+    },
+    {
+      "name": "MAILWICKET_RETENTION_DAYS",
+      "description": "Days that sent emails are kept",
+      "default": "30",
+      "accepts": {
+        "kind": "number",
+        "minimum": 7,
+        "maximum": 3650
+      },
+      "more": true
+    },
+    {
+      "name": "MAILWICKET_PARALLEL_SENDS",
+      "description": "Emails sent at once",
+      "default": "10",
+      "accepts": {
+        "kind": "number",
+        "minimum": 2,
+        "maximum": 100
+      },
+      "more": true
+    },
+    {
+      "name": "MAILWICKET_MAX_ATTEMPTS",
+      "description": "Tries before an email counts as failed",
+      "default": "10",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 50
+      },
+      "more": true
+    },
+    {
+      "name": "MAILWICKET_AUTO_PAUSE",
+      "description": "true pauses a key whose emails bounce or are reported too often",
+      "default": "true",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
+    },
+    {
+      "name": "MAILWICKET_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
+  "afterwards": [
+    {
+      "text": "Add the mail provider that emails go through. Until then none is sent",
+      "link": "https://github.com/anbturki/mailwicket#readme"
     }
   ],
   "service": {
@@ -63,7 +130,12 @@
       "MAIL_DATABASE_PLAINTEXT_HOSTS": "postgres",
       "MAIL_ADMIN_KEY": "${MAILWICKET_ADMIN_KEY}",
       "MAIL_ENCRYPTION_KEY": "${MAILWICKET_ENCRYPTION_KEY}",
-      "MAIL_PRIVATE_SMTP_HOSTS": "${MAILWICKET_PRIVATE_SMTP_HOSTS}"
+      "MAIL_PRIVATE_SMTP_HOSTS": "${MAILWICKET_PRIVATE_SMTP_HOSTS}",
+      "MAIL_RETENTION_DAYS": "${MAILWICKET_RETENTION_DAYS}",
+      "MAIL_PARALLEL_SENDS": "${MAILWICKET_PARALLEL_SENDS}",
+      "MAIL_MAX_ATTEMPTS": "${MAILWICKET_MAX_ATTEMPTS}",
+      "MAIL_AUTO_PAUSE": "${MAILWICKET_AUTO_PAUSE}",
+      "MAIL_LOG_LEVEL": "${MAILWICKET_LOG_LEVEL}"
     },
     "stopSeconds": 70
   },

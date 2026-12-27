@@ -54,6 +54,8 @@ const foreign = {
   $schema: undefined,
   name: "x-finder",
   title: "Finder",
+  settings: [],
+  checks: [],
   service: {
     ...rowseek.service,
     keySet: undefined,

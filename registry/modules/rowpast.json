@@ -37,6 +37,37 @@
       "description": "Reads all history, restores rows and writes activity. Keep it on your servers"
     }
   ],
+  "settings": [
+    {
+      "name": "ROWPAST_ACTIVITY_KEEP_DAYS",
+      "description": "Days that history is kept. Empty keeps it",
+      "default": "",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 36500
+      },
+      "more": true
+    },
+    {
+      "name": "ROWPAST_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
   "service": {
     "image": {
       "repository": "ghcr.io/anbturki/rowpast",
@@ -60,7 +91,9 @@
       "HISTORY_JWT_ALLOWED_ROLES": "authenticated",
       "HISTORY_JWT_DEFAULT_ROLE": "authenticated",
       "HISTORY_ANONYMOUS_ROLE": "anon",
-      "HISTORY_CORS_ORIGINS": "${ALLOWED_ORIGINS}"
+      "HISTORY_CORS_ORIGINS": "${ALLOWED_ORIGINS}",
+      "HISTORY_ACTIVITY_KEEP_DAYS": "${ROWPAST_ACTIVITY_KEEP_DAYS}",
+      "HISTORY_LOG_LEVEL": "${ROWPAST_LOG_LEVEL}"
     },
     "keySet": {
       "omit": ["HISTORY_JWT_SECRET"],

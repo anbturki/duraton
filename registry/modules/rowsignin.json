@@ -45,39 +45,205 @@
   "settings": [
     {
       "name": "ROWSIGNIN_APP_NAME",
-      "description": "your app's name, on pages and in emails",
+      "description": "Your app's name, on pages and in emails",
       "default": "Example"
     },
     {
       "name": "ROWSIGNIN_PUBLIC_URL",
-      "description": "where people reach it. Its tokens carry this address",
-      "default": "http://127.0.0.1:3840"
+      "description": "Where people reach it. Its tokens carry this address",
+      "default": "http://127.0.0.1:${ROWSIGNIN_PORT}",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      }
     },
     {
       "name": "ROWSIGNIN_REDIRECT_URLS",
-      "description": "addresses of your app people may be sent back to, split by commas",
-      "default": "http://localhost:3000/"
+      "description": "Addresses of your app people may be sent back to, split by commas",
+      "default": "http://localhost:3000/",
+      "accepts": {
+        "kind": "urls"
+      }
     },
     {
       "name": "ROWSIGNIN_SMTP_URL",
-      "description": "your mail server. This one only keeps emails for you to read, at port 3842",
-      "default": "smtp://rowsignin-mail:1025"
+      "description": "Your mail server with its login, such as smtps://user:password@smtp.example.com:465. Until then emails wait in a mailbox here for you to read",
+      "default": "smtp://rowsignin-mail:1025",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["smtp", "smtps"]
+      },
+      "secret": true,
+      "required": "No email reaches anyone. They stay in the mailbox of this project",
+      "alongside": {
+        "ROWSIGNIN_SMTP_ALLOW_PLAINTEXT": "false"
+      }
     },
     {
       "name": "ROWSIGNIN_SMTP_ALLOW_PLAINTEXT",
-      "description": "mail servers that may get email unencrypted, split by commas: rowsignin-mail for the mailbox in this project, or false when your mail server is elsewhere",
+      "description": "Mail servers that may get email unencrypted, split by commas: rowsignin-mail for the mailbox in this project, or false when your mail server is elsewhere",
       "default": "rowsignin-mail",
       "replaces": ["true"]
     },
     {
       "name": "ROWSIGNIN_EMAIL_FROM",
-      "description": "the sender",
-      "default": "auth@example.com"
+      "description": "The sender",
+      "default": "auth@example.com",
+      "required": "Emails say they are from auth@example.com, which mail servers refuse"
     },
     {
       "name": "ROWSIGNIN_TRUSTED_PROXIES",
-      "description": "proxies whose word on the caller's address counts, split by commas",
-      "default": "gateway"
+      "description": "Proxies whose word on the caller's address counts, split by commas",
+      "default": "gateway",
+      "more": true
+    },
+    {
+      "name": "ROWSIGNIN_SIGN_UP",
+      "description": "open lets anyone make an account, closed only the people you add",
+      "default": "open",
+      "accepts": {
+        "kind": "choice",
+        "options": ["open", "closed"]
+      }
+    },
+    {
+      "name": "ROWSIGNIN_GOOGLE_CLIENT_ID",
+      "description": "Sign in with Google: the client id of your app there",
+      "default": "",
+      "more": true,
+      "with": "ROWSIGNIN_GOOGLE_CLIENT_SECRET"
+    },
+    {
+      "name": "ROWSIGNIN_GOOGLE_CLIENT_SECRET",
+      "description": "Sign in with Google: the client secret of your app there",
+      "default": "",
+      "secret": true,
+      "more": true,
+      "with": "ROWSIGNIN_GOOGLE_CLIENT_ID"
+    },
+    {
+      "name": "ROWSIGNIN_GITHUB_CLIENT_ID",
+      "description": "Sign in with GitHub: the client id of your app there",
+      "default": "",
+      "more": true,
+      "with": "ROWSIGNIN_GITHUB_CLIENT_SECRET"
+    },
+    {
+      "name": "ROWSIGNIN_GITHUB_CLIENT_SECRET",
+      "description": "Sign in with GitHub: the client secret of your app there",
+      "default": "",
+      "secret": true,
+      "more": true,
+      "with": "ROWSIGNIN_GITHUB_CLIENT_ID"
+    },
+    {
+      "name": "ROWSIGNIN_MICROSOFT_CLIENT_ID",
+      "description": "Sign in with Microsoft: the client id of your app there",
+      "default": "",
+      "more": true,
+      "with": "ROWSIGNIN_MICROSOFT_CLIENT_SECRET"
+    },
+    {
+      "name": "ROWSIGNIN_MICROSOFT_CLIENT_SECRET",
+      "description": "Sign in with Microsoft: the client secret of your app there",
+      "default": "",
+      "secret": true,
+      "more": true,
+      "with": "ROWSIGNIN_MICROSOFT_CLIENT_ID"
+    },
+    {
+      "name": "ROWSIGNIN_DISCORD_CLIENT_ID",
+      "description": "Sign in with Discord: the client id of your app there",
+      "default": "",
+      "more": true,
+      "with": "ROWSIGNIN_DISCORD_CLIENT_SECRET"
+    },
+    {
+      "name": "ROWSIGNIN_DISCORD_CLIENT_SECRET",
+      "description": "Sign in with Discord: the client secret of your app there",
+      "default": "",
+      "secret": true,
+      "more": true,
+      "with": "ROWSIGNIN_DISCORD_CLIENT_ID"
+    },
+    {
+      "name": "ROWSIGNIN_PASSWORD_MIN_LENGTH",
+      "description": "The shortest password",
+      "default": "10",
+      "accepts": {
+        "kind": "number",
+        "minimum": 8,
+        "maximum": 64
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSIGNIN_BLOCK_DISPOSABLE_EMAILS",
+      "description": "true refuses new accounts with throwaway email addresses",
+      "default": "false",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSIGNIN_ACCESS_TOKEN_SECONDS",
+      "description": "Seconds a token works before the app asks for a new one",
+      "default": "600",
+      "accepts": {
+        "kind": "number",
+        "minimum": 60,
+        "maximum": 3600
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSIGNIN_SESSION_IDLE_DAYS",
+      "description": "Days without use after which a person signs in again",
+      "default": "14",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSIGNIN_SESSION_MAX_DAYS",
+      "description": "Days after which every person signs in again",
+      "default": "90",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "more": true
+    },
+    {
+      "name": "ROWSIGNIN_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
+  "checks": [
+    {
+      "kind": "smtp-login",
+      "url": "${ROWSIGNIN_SMTP_URL}",
+      "plaintextHosts": "${ROWSIGNIN_SMTP_ALLOW_PLAINTEXT}"
     }
   ],
   "tokens": {
@@ -112,8 +278,24 @@
       "AUTH_REDIRECT_URLS": "${ROWSIGNIN_REDIRECT_URLS}",
       "AUTH_SMTP_URL": "${ROWSIGNIN_SMTP_URL}",
       "AUTH_SMTP_ALLOW_PLAINTEXT": "${ROWSIGNIN_SMTP_ALLOW_PLAINTEXT}",
-      "AUTH_EMAIL_FROM": "${ROWSIGNIN_EMAIL_FROM}"
-    }
+      "AUTH_EMAIL_FROM": "${ROWSIGNIN_EMAIL_FROM}",
+      "AUTH_SIGN_UP": "${ROWSIGNIN_SIGN_UP}",
+      "AUTH_GOOGLE_CLIENT_ID": "${ROWSIGNIN_GOOGLE_CLIENT_ID}",
+      "AUTH_GOOGLE_CLIENT_SECRET": "${ROWSIGNIN_GOOGLE_CLIENT_SECRET}",
+      "AUTH_GITHUB_CLIENT_ID": "${ROWSIGNIN_GITHUB_CLIENT_ID}",
+      "AUTH_GITHUB_CLIENT_SECRET": "${ROWSIGNIN_GITHUB_CLIENT_SECRET}",
+      "AUTH_MICROSOFT_CLIENT_ID": "${ROWSIGNIN_MICROSOFT_CLIENT_ID}",
+      "AUTH_MICROSOFT_CLIENT_SECRET": "${ROWSIGNIN_MICROSOFT_CLIENT_SECRET}",
+      "AUTH_DISCORD_CLIENT_ID": "${ROWSIGNIN_DISCORD_CLIENT_ID}",
+      "AUTH_DISCORD_CLIENT_SECRET": "${ROWSIGNIN_DISCORD_CLIENT_SECRET}",
+      "AUTH_PASSWORD_MIN_LENGTH": "${ROWSIGNIN_PASSWORD_MIN_LENGTH}",
+      "AUTH_BLOCK_DISPOSABLE_EMAILS": "${ROWSIGNIN_BLOCK_DISPOSABLE_EMAILS}",
+      "AUTH_ACCESS_TOKEN_SECONDS": "${ROWSIGNIN_ACCESS_TOKEN_SECONDS}",
+      "AUTH_SESSION_IDLE_DAYS": "${ROWSIGNIN_SESSION_IDLE_DAYS}",
+      "AUTH_SESSION_MAX_DAYS": "${ROWSIGNIN_SESSION_MAX_DAYS}",
+      "AUTH_LOG_LEVEL": "${ROWSIGNIN_LOG_LEVEL}"
+    },
+    "callsThisMachine": true
   },
   "companions": [
     {

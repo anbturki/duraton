@@ -39,7 +39,61 @@
     {
       "name": "ROWHOOK_ALLOW_HTTP",
       "description": "true also delivers to http endpoint URLs",
-      "default": "false"
+      "default": "false",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      }
+    },
+    {
+      "name": "ROWHOOK_ALLOWED_CIDRS",
+      "description": "Private ranges that may be delivered to, split by commas, such as 10.1.2.0/24",
+      "default": "",
+      "more": true
+    },
+    {
+      "name": "ROWHOOK_TIMEOUT_SECONDS",
+      "description": "Seconds one delivery may take",
+      "default": "15",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 60
+      },
+      "more": true
+    },
+    {
+      "name": "ROWHOOK_DISABLE_AFTER_HOURS",
+      "description": "Hours an endpoint may fail before it is turned off",
+      "default": "120",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 8760
+      },
+      "more": true
+    },
+    {
+      "name": "ROWHOOK_RETENTION_DAYS",
+      "description": "Days that events are kept. Longer than they are tried again, which is over a day",
+      "default": "30",
+      "accepts": {
+        "kind": "number",
+        "minimum": 2,
+        "maximum": 3650
+      },
+      "more": true
+    },
+    {
+      "name": "ROWHOOK_MAX_ENDPOINTS_PER_CUSTOMER",
+      "description": "Endpoints one customer may have",
+      "default": "50",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "more": true
     }
   ],
   "setup": {
@@ -68,7 +122,12 @@
       "WEBHOOKS_JWT_SECRET": "${JWT_SECRET}",
       "WEBHOOKS_ENCRYPTION_KEYS": "${ROWHOOK_ENCRYPTION_KEY}",
       "WEBHOOKS_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
-      "WEBHOOKS_ALLOW_HTTP": "${ROWHOOK_ALLOW_HTTP}"
+      "WEBHOOKS_ALLOW_HTTP": "${ROWHOOK_ALLOW_HTTP}",
+      "WEBHOOKS_ALLOWED_CIDRS": "${ROWHOOK_ALLOWED_CIDRS}",
+      "WEBHOOKS_TIMEOUT_SECONDS": "${ROWHOOK_TIMEOUT_SECONDS}",
+      "WEBHOOKS_DISABLE_AFTER_HOURS": "${ROWHOOK_DISABLE_AFTER_HOURS}",
+      "WEBHOOKS_RETENTION_DAYS": "${ROWHOOK_RETENTION_DAYS}",
+      "WEBHOOKS_MAX_ENDPOINTS_PER_CUSTOMER": "${ROWHOOK_MAX_ENDPOINTS_PER_CUSTOMER}"
     },
     "keySet": {
       "omit": ["WEBHOOKS_JWT_SECRET"],

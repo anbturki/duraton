@@ -73,6 +73,10 @@ pre {
   font-size: var(--size-s);
   overflow-wrap: anywhere;
 }
+h2 code {
+  color: var(--muted);
+  font-weight: 400;
+}
 a {
   color: inherit;
   text-underline-offset: 0.2em;
@@ -154,6 +158,12 @@ input[type="checkbox"]:checked::before {
   background: #fff;
   transform: translateX(1rem);
 }
+.todo li {
+  padding: 0.25rem 0;
+}
+details.more {
+  border: 0;
+}
 .actions {
   position: sticky;
   bottom: 0;
@@ -228,6 +238,39 @@ pre .added {
 }
 pre .removed {
   color: var(--bad);
+}
+.field {
+  display: block;
+  padding: 0.625rem 0;
+}
+.field span {
+  display: block;
+  color: var(--text);
+}
+.field code {
+  color: var(--muted);
+}
+.field .hint {
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: var(--size-s);
+}
+.field input,
+.field select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--black);
+  font: inherit;
+}
+.field input:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--brand);
 }
 .replace {
   display: flex;

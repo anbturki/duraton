@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  CHECK_KIND,
   DATABASE_EXTENSIONS,
   DATABASE_PLACE,
   DATABASE_ROLES,
@@ -8,8 +9,10 @@ import {
   RESERVED_NAMES,
   SCHEMA_VERSION,
   SECRET_ENCODINGS,
+  SETTING_KIND,
   SHARED_VALUES,
   TOKEN_VALUES,
+  URL_PROTOCOLS,
 } from "./constants.ts";
 
 export const TEMPORARY_FOLDER = "/tmp";
@@ -177,15 +180,41 @@ const folder = z
         .max(80)
         .describe("Written once, when the file is not there"),
     }),
+    reads: z
+      .strictObject({
+        variable,
+        settings: z.array(variable).min(1).max(10),
+        change: text(200),
+      })
+      .optional()
+      .describe(
+        "Settings that do nothing until the first file reads this variable. They are refused while a person's own file does not, with what to change in it",
+      ),
   })
   .describe(
     "A folder of the project that the container may read. It is the person's: nothing in it is replaced or removed. For modules of this package",
+  );
+
+const whenAdded = z
+  .record(name, z.strictObject({ env: environment }))
+  .refine((all) => Object.keys(all).length <= MAX_VARIABLES, {
+    error: `has more than ${MAX_VARIABLES} modules`,
+  })
+  .describe(
+    "More env for each other module that is in the project, by its name. A value may hold the names of that module and the shared ones. For modules of this package",
   );
 
 const service = z.strictObject({
   ...containerFields,
   keySet: keySet.optional(),
   folder: folder.optional(),
+  whenAdded: whenAdded.optional(),
+  callsThisMachine: z
+    .boolean()
+    .optional()
+    .describe(
+      "A person may point it at a server on their own machine, as host.docker.internal, which Docker on Linux knows only when told",
+    ),
 });
 const companion = z.strictObject({ name, ...containerFields });
 
@@ -243,6 +272,10 @@ const secret = z.strictObject({
     .enum(SECRET_ENCODINGS)
     .default("hex")
     .describe("How the bytes are written. base64url has no padding"),
+  mayGive: z
+    .boolean()
+    .default(false)
+    .describe("A person may give their own in place of the random one"),
 });
 
 const settingValue = z
@@ -250,10 +283,63 @@ const settingValue = z
   .regex(/^[A-Za-z0-9_./:=@,+*-]*$/)
   .max(200);
 
+const accepts = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal(SETTING_KIND.text) }),
+  z.strictObject({
+    kind: z.literal(SETTING_KIND.choice),
+    options: z.array(settingValue.min(1)).min(2).max(60),
+  }),
+  z.strictObject({
+    kind: z.literal(SETTING_KIND.number),
+    minimum: z.int(),
+    maximum: z.int(),
+  }),
+  z.strictObject({
+    kind: z.literal(SETTING_KIND.url),
+    protocols: z.array(z.enum(URL_PROTOCOLS)).min(1),
+  }),
+  z
+    .strictObject({ kind: z.literal(SETTING_KIND.urls) })
+    .describe("http or https addresses, split by commas"),
+]);
+
 const setting = z.strictObject({
   name: variable,
   description: text(200),
-  default: settingValue,
+  default: z
+    .string()
+    .regex(/^([A-Za-z0-9_./:=@,+*-]|\$\{[A-Z][A-Z0-9_]*\})*$/)
+    .max(200)
+    .describe(
+      `May hold \${NAME} for a port of the module, so that an address follows it`,
+    ),
+  accepts: accepts
+    .default({ kind: SETTING_KIND.text })
+    .describe("What it may hold, beside its default. Any text if left out"),
+  secret: z
+    .boolean()
+    .default(false)
+    .describe("Never shown, and never taken from the command line itself"),
+  required: text(200)
+    .optional()
+    .describe(
+      "What does not work until a person sets it. Said at the end of a setup for as long as it holds its default",
+    ),
+  more: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Not in .env until a person sets it, and under More settings on the page",
+    ),
+  with: variable
+    .optional()
+    .describe("Another setting of the module that must be set as well"),
+  alongside: z
+    .record(variable, settingValue)
+    .optional()
+    .describe(
+      "Other settings of the module that change to these values when a person sets this one, unless they were changed before",
+    ),
   replaces: z
     .array(settingValue)
     .max(5)
@@ -262,6 +348,43 @@ const setting = z.strictObject({
       "Earlier defaults that still work but should go. A project that has one is told, and its value stays",
     ),
 });
+
+const checkedValue = value.describe(
+  `A value, or \${NAME} for one of the module's own`,
+);
+const check = z
+  .discriminatedUnion("kind", [
+    z.strictObject({
+      kind: z.literal(CHECK_KIND.modelKey),
+      provider: checkedValue.describe("anthropic, openai or compatible"),
+      key: checkedValue,
+      url: checkedValue.describe("For compatible"),
+      model: checkedValue,
+    }),
+    z.strictObject({
+      kind: z.literal(CHECK_KIND.smtpLogin),
+      url: checkedValue,
+      plaintextHosts: checkedValue.describe(
+        "Servers that may be used without TLS, split by commas",
+      ),
+    }),
+    z.strictObject({
+      kind: z.literal(CHECK_KIND.s3),
+      endpoint: checkedValue,
+      region: checkedValue,
+      bucket: checkedValue,
+      accessKeyId: checkedValue,
+      secretAccessKey: checkedValue,
+      pathStyle: checkedValue,
+    }),
+  ])
+  .describe(
+    "Asks a provider whether what a person gave works, before it is written. For modules of this package",
+  );
+
+const afterwards = z
+  .strictObject({ text: text(200), link })
+  .describe("A step after the start that no setting can do");
 
 const route = z.strictObject({
   path: routePath,
@@ -324,6 +447,8 @@ const shape = z.strictObject({
   uses: z.array(z.enum(SHARED_VALUES)).max(SHARED_VALUES.length).default([]),
   secrets: z.array(secret).max(20).default([]),
   settings: z.array(setting).max(50).default([]),
+  checks: z.array(check).max(5).default([]),
+  afterwards: z.array(afterwards).max(3).default([]),
   needs: z.array(need).max(3).default([]),
   setup: setup.optional(),
   tokens: tokens.optional(),
@@ -335,6 +460,8 @@ const shape = z.strictObject({
 export type Manifest = z.infer<typeof shape>;
 export type Container = Manifest["service"];
 export type Health = Container["health"];
+export type Setting = Manifest["settings"][number];
+export type Check = Manifest["checks"][number];
 
 /** What the service is given when the project has a sign-in module. */
 export function keySetEnvironmentOf({
@@ -435,6 +562,42 @@ export const manifestSchema = shape.superRefine((manifest, context) => {
     const theirPrefix = variablePrefixOf(module);
     if (values.every((each) => each.startsWith(theirPrefix))) continue;
     refuse(["needs", at, "values"], `must start with ${theirPrefix}`);
+  }
+
+  const ports = portVariablesOf(manifest);
+  const named = new Map(manifest.settings.map((each) => [each.name, each]));
+  for (const [at, each] of manifest.settings.entries()) {
+    for (const reference of referencesIn(each.default)) {
+      if (ports.includes(reference)) continue;
+      refuse(
+        ["settings", at, "default"],
+        `names \${${reference}}, which is not a port of the module`,
+      );
+    }
+    const others = [...Object.keys(each.alongside ?? {}), each.with];
+    for (const other of others) {
+      if (other === undefined || named.has(other)) continue;
+      refuse(["settings", at], `${other} is not a setting of the module`);
+    }
+  }
+  for (const [at, each] of manifest.checks.entries()) {
+    for (const reference of Object.values(each).flatMap(referencesIn)) {
+      if (own.includes(reference)) continue;
+      refuse(["checks", at], `names \${${reference}}, which is not its own`);
+    }
+  }
+  const { whenAdded: others = {} } = manifest.service;
+  for (const [other, { env }] of Object.entries(others)) {
+    const theirs = (reference: string) =>
+      reference.startsWith(variablePrefixOf(other)) ||
+      SHARED_VALUES.some((each) => each === reference);
+    for (const reference of Object.values(env).flatMap(referencesIn)) {
+      if (theirs(reference)) continue;
+      refuse(
+        ["service", "whenAdded", other],
+        `names \${${reference}}, which is not of ${other}`,
+      );
+    }
   }
 
   const known = new Set<string>([

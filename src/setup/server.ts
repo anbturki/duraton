@@ -8,7 +8,7 @@ import {
 import { z } from "zod";
 import { Failure, visible } from "../failure.ts";
 import { Starter } from "./docker.ts";
-import type { SetupProject } from "./project.ts";
+import { type SetupProject, Unasked } from "./project.ts";
 import {
   CALLS,
   type Call,
@@ -18,7 +18,7 @@ import {
 import { Session } from "./session.ts";
 
 const HOST = "127.0.0.1";
-const MAX_BODY_BYTES = 16 * 1024;
+const MAX_BODY_BYTES = 64 * 1024;
 const IDLE_MS = 15 * 60_000;
 const MAX_NAMES = 100;
 
@@ -43,6 +43,11 @@ const tokenSchema = z.strictObject({ token: z.string().max(100) });
 const choiceSchema = z.strictObject({
   modules: z.array(z.string().max(30)).max(MAX_NAMES),
   gateway: z.boolean(),
+  settings: z
+    .record(z.string().max(64), z.string().max(2_000))
+    .refine((all) => Object.keys(all).length <= MAX_NAMES)
+    .optional(),
+  isUnchecked: z.boolean().optional(),
 });
 const answerSchema = z.strictObject({
   plan: z.string().max(100),
@@ -152,6 +157,8 @@ export async function serveSetup({
         };
         return view;
       }
+      case CALLS.settings:
+        return project.settings(await bodyOf(request, choiceSchema));
       case CALLS.plan: {
         const choice = await bodyOf(request, choiceSchema);
         refuseWhileBusy();
@@ -234,7 +241,10 @@ export async function serveSetup({
         return;
       }
       if (error instanceof Failure) {
-        const problem: Problem = { problem: visible(error.message) };
+        const problem: Problem = {
+          problem: visible(error.message),
+          canSkip: error instanceof Unasked,
+        };
         sendJson(409, problem);
         return;
       }

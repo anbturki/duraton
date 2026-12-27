@@ -8,11 +8,20 @@ import {
   type Problem,
   type ProgressView,
   type ProjectView,
+  type SettingsView,
 } from "../protocol.ts";
 
 const KEY = "key";
 
-export class Refused extends Error {}
+export class Refused extends Error {
+  constructor(
+    message: string,
+    /** The person may go on without what was refused. */
+    readonly canSkip = false,
+  ) {
+    super(message);
+  }
+}
 
 async function ask<Answered>(call: Call, body: object = {}): Promise<Answered> {
   let response: Response;
@@ -31,8 +40,8 @@ async function ask<Answered>(call: Call, body: object = {}): Promise<Answered> {
     );
   }
   if (response.ok) return response.json();
-  const { problem }: Problem = await response.json();
-  throw new Refused(problem);
+  const { problem, canSkip }: Problem = await response.json();
+  throw new Refused(problem, canSkip);
 }
 
 /** Trades the token in the address for a key, and takes it out of the address. */
@@ -47,6 +56,7 @@ export async function openSession(): Promise<void> {
 
 export const calls = {
   project: () => ask<ProjectView>(CALLS.project),
+  settings: (choice: Choice) => ask<SettingsView>(CALLS.settings, choice),
   plan: (choice: Choice) => ask<PlanView>(CALLS.plan, choice),
   write: (answer: Answer) => ask<object>(CALLS.write, answer),
   start: () => ask<object>(CALLS.start),

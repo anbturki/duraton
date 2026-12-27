@@ -41,7 +41,8 @@ export const tool = (
   folder: string,
   args: readonly string[],
   extra?: Readonly<Record<string, string>>,
-) => run(folder, ["node", CLI, ...args], extra);
+  runtime = "node",
+) => run(folder, [runtime, CLI, ...args], extra);
 
 /** Starts a command that goes on until it is stopped. */
 export function startTool(folder: string, args: readonly string[]) {

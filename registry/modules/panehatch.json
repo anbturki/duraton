@@ -1,0 +1,162 @@
+{
+  "$schema": "../schema/module.v1.json",
+  "schemaVersion": 1,
+  "name": "panehatch",
+  "title": "Admin page",
+  "description": "One page to look after the modules of a project: their runs, users, files, emails, usage and errors.",
+  "ability": {
+    "title": "Admin page",
+    "sentence": "See and manage your other modules on one page."
+  },
+  "kind": "other",
+  "version": "0.1.0-alpha.1",
+  "license": "Apache-2.0",
+  "links": {
+    "repository": "https://github.com/anbturki/panehatch",
+    "docs": "https://github.com/anbturki/panehatch#readme"
+  },
+  "secrets": [
+    {
+      "name": "PANEHATCH_PASSWORD",
+      "description": "The password you sign in with, of at least 16 characters",
+      "bytes": 16,
+      "mayGive": true
+    }
+  ],
+  "settings": [
+    {
+      "name": "PANEHATCH_URL",
+      "description": "The address you open it at. It refuses calls from any other",
+      "default": "http://127.0.0.1:${PANEHATCH_PORT}",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      }
+    },
+    {
+      "name": "PANEHATCH_SESSION_HOURS",
+      "description": "Hours you stay signed in",
+      "default": "12",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 720
+      },
+      "more": true
+    },
+    {
+      "name": "PANEHATCH_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
+  "service": {
+    "image": {
+      "repository": "ghcr.io/anbturki/panehatch",
+      "tag": "0.1.0-alpha.1",
+      "digest": "sha256:47a8732755a04ffd4fb47570a211c3ed8727211c849c5e246f96d18f0cbba3c5"
+    },
+    "port": {
+      "container": 3490,
+      "host": 3490
+    },
+    "health": {
+      "probe": "image",
+      "path": "/readyz"
+    },
+    "env": {
+      "PANEHATCH_PASSWORD": "${PANEHATCH_PASSWORD}",
+      "PANEHATCH_URL": "${PANEHATCH_URL}",
+      "PANEHATCH_SESSION_HOURS": "${PANEHATCH_SESSION_HOURS}",
+      "PANEHATCH_LOG_LEVEL": "${PANEHATCH_LOG_LEVEL}"
+    },
+    "whenAdded": {
+      "durarun": {
+        "env": {
+          "PANEHATCH_DURARUN_URL": "http://durarun:4717",
+          "PANEHATCH_DURARUN_KEY": "${DURARUN_API_KEY}"
+        }
+      },
+      "rowdoor": {
+        "env": {
+          "PANEHATCH_ROWDOOR_URL": "http://rowdoor:8080",
+          "PANEHATCH_ROWDOOR_KEY": "${SECRET_KEY}"
+        }
+      },
+      "pgbucket": {
+        "env": {
+          "PANEHATCH_PGBUCKET_URL": "http://pgbucket:3951",
+          "PANEHATCH_PGBUCKET_KEY": "${SECRET_KEY}"
+        }
+      },
+      "rowsignin": {
+        "env": {
+          "PANEHATCH_ROWSIGNIN_URL": "http://rowsignin:3840",
+          "PANEHATCH_ROWSIGNIN_KEY": "${ROWSIGNIN_ADMIN_KEY}"
+        }
+      },
+      "rowhook": {
+        "env": {
+          "PANEHATCH_ROWHOOK_URL": "http://rowhook:8080",
+          "PANEHATCH_ROWHOOK_KEY": "${SECRET_KEY}"
+        }
+      },
+      "mailwicket": {
+        "env": {
+          "PANEHATCH_MAILWICKET_URL": "http://mailwicket:3860",
+          "PANEHATCH_MAILWICKET_KEY": "${MAILWICKET_ADMIN_KEY}"
+        }
+      },
+      "pgtally": {
+        "env": {
+          "PANEHATCH_PGTALLY_URL": "http://pgtally:3430",
+          "PANEHATCH_PGTALLY_KEY": "${PGTALLY_ADMIN_KEY}"
+        }
+      },
+      "agentporch": {
+        "env": {
+          "PANEHATCH_AGENTPORCH_URL": "http://agentporch:3741",
+          "PANEHATCH_AGENTPORCH_KEY": "${AGENTPORCH_ADMIN_KEY}"
+        }
+      },
+      "faultlamp": {
+        "env": {
+          "PANEHATCH_FAULTLAMP_URL": "http://faultlamp:3480",
+          "PANEHATCH_FAULTLAMP_KEY": "${FAULTLAMP_ADMIN_KEY}"
+        }
+      },
+      "pgchannel": {
+        "env": {
+          "PANEHATCH_PGCHANNEL_URL": "http://pgchannel:8080"
+        }
+      },
+      "rowseek": {
+        "env": {
+          "PANEHATCH_ROWSEEK_URL": "http://rowseek:3971",
+          "PANEHATCH_ROWSEEK_KEY": "${SECRET_KEY}"
+        }
+      }
+    },
+    "limits": {
+      "memoryMb": 512,
+      "processes": 128
+    },
+    "readOnly": {
+      "tmpMb": 16
+    },
+    "stopSeconds": 30
+  }
+}

@@ -33,6 +33,55 @@
       "name": "ROWDOOR_OPEN_RELATIONS",
       "description": "Tables and views served without row level security, such as public.countries",
       "default": ""
+    },
+    {
+      "name": "ROWDOOR_SCHEMAS",
+      "description": "Schemas that are served, split by commas",
+      "default": "public",
+      "more": true
+    },
+    {
+      "name": "ROWDOOR_MAX_ROWS",
+      "description": "The most rows in one answer",
+      "default": "1000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000000
+      },
+      "more": true
+    },
+    {
+      "name": "ROWDOOR_MAX_AFFECTED_ROWS",
+      "description": "The most rows one update or delete may change",
+      "default": "1000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000000
+      },
+      "more": true
+    },
+    {
+      "name": "ROWDOOR_STATEMENT_TIMEOUT_SECONDS",
+      "description": "Seconds before a query is stopped",
+      "default": "10",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 300
+      },
+      "more": true
+    },
+    {
+      "name": "ROWDOOR_ALLOW_AGGREGATES",
+      "description": "true allows count, sum, avg, min and max",
+      "default": "false",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
     }
   ],
   "service": {
@@ -56,7 +105,12 @@
       "DATA_API_SECRET_KEYS": "${SECRET_KEY}",
       "DATA_API_JWT_SECRET": "${JWT_SECRET}",
       "DATA_API_ALLOWED_ORIGINS": "${ALLOWED_ORIGINS}",
-      "DATA_API_OPEN_RELATIONS": "${ROWDOOR_OPEN_RELATIONS}"
+      "DATA_API_OPEN_RELATIONS": "${ROWDOOR_OPEN_RELATIONS}",
+      "DATA_API_SCHEMAS": "${ROWDOOR_SCHEMAS}",
+      "DATA_API_MAX_ROWS": "${ROWDOOR_MAX_ROWS}",
+      "DATA_API_MAX_AFFECTED_ROWS": "${ROWDOOR_MAX_AFFECTED_ROWS}",
+      "DATA_API_STATEMENT_TIMEOUT_SECONDS": "${ROWDOOR_STATEMENT_TIMEOUT_SECONDS}",
+      "DATA_API_ALLOW_AGGREGATES": "${ROWDOOR_ALLOW_AGGREGATES}"
     },
     "keySet": {
       "omit": ["DATA_API_JWT_SECRET"],

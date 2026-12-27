@@ -1,6 +1,7 @@
 import { styleText } from "node:util";
 import { createTwoFilesPatch } from "diff";
-import { isBuiltIn } from "./commands.ts";
+import { CHECK_RESULT, type Checked } from "./check/index.ts";
+import { isBuiltIn, type Todo } from "./commands.ts";
 import {
   type DatabaseRole,
   ENV_FILE,
@@ -10,6 +11,7 @@ import { CHANGE, type Change, type Draft, type FileChange } from "./draft.ts";
 import { visible } from "./failure.ts";
 import type { Manifest } from "./manifest.ts";
 import { imagesOf, moduleFiles } from "./render-module.ts";
+import type { Missing } from "./settings.ts";
 import type { LoadedManifest } from "./source.ts";
 
 const SIGN: Readonly<Record<Change, string>> = {
@@ -128,6 +130,10 @@ export function sayPlan(draft: Draft): void {
     heading(`New in ${ENV_FILE} (values are not shown)`);
     for (const { name } of draft.newVariables) say(`  + ${name}`);
   }
+  if (draft.changedVariables.length) {
+    heading(`Changes in ${ENV_FILE} (values are not shown)`);
+    for (const { name } of draft.changedVariables) say(`  ~ ${name}`);
+  }
   if (draft.keptVariables.length) {
     heading(`Already in ${ENV_FILE}, used as they are`);
     say(`  ${draft.keptVariables.join(", ")}`);
@@ -147,4 +153,39 @@ export function sayNext(added: readonly LoadedManifest[]): void {
     if (client) say(`  npm install ${client.package}@${client.version}`);
     say(`  ${links.docs}`);
   }
+}
+
+const CHECK_COLOR = {
+  [CHECK_RESULT.accepted]: "green",
+  [CHECK_RESULT.refused]: "red",
+  [CHECK_RESULT.unsure]: "yellow",
+  [CHECK_RESULT.unreachable]: "yellow",
+} as const;
+
+export function sayChecked(checked: readonly Checked[]): void {
+  if (!checked.length) return;
+  heading("Keys tried at their providers");
+  for (const { module, text, result } of checked) {
+    say(styleText(CHECK_COLOR[result], `  ${module}: ${visible(text)}`));
+  }
+}
+
+const COMMAND = "npx @duraton/cli@next";
+
+/** The command that gives one setting, which never holds a secret itself. */
+export const commandFor = ({ module, name, isSecret }: Missing) =>
+  isSecret
+    ? `${COMMAND} add ${module} --set-file ${name}=-`
+    : `${COMMAND} add ${module} --set ${name}=<value>`;
+
+export function sayTodo({ missing, afterwards }: Todo): void {
+  if (missing.length) heading("Still missing");
+  for (const each of missing) {
+    say(`  ${each.name}`);
+    say(`    ${each.text}.`);
+    say(`    ${commandFor(each)}`);
+  }
+  if (missing.length) say("  Then: docker compose up -d --wait");
+  if (afterwards.length) heading("Once it runs");
+  for (const { text, link } of afterwards) say(`  ${text}: ${link}`);
 }

@@ -151,6 +151,23 @@
       "manifest": "modules/modelwicket.json"
     },
     {
+      "name": "panehatch",
+      "title": "Admin page",
+      "description": "One page to look after the modules of a project: their runs, users, files, emails, usage and errors.",
+      "ability": {
+        "title": "Admin page",
+        "sentence": "See and manage your other modules on one page."
+      },
+      "kind": "other",
+      "version": "0.1.0-alpha.1",
+      "license": "Apache-2.0",
+      "links": {
+        "repository": "https://github.com/anbturki/panehatch",
+        "docs": "https://github.com/anbturki/panehatch#readme"
+      },
+      "manifest": "modules/panehatch.json"
+    },
+    {
       "name": "pgbucket",
       "title": "pgbucket",
       "description": "File storage on an S3-compatible bucket: buckets, access rules, signed links and resumable uploads",

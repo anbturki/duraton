@@ -40,7 +40,72 @@
     {
       "name": "ASKSEAL_PUBLIC_URL",
       "description": "Where people open the page. Request links start with it",
-      "default": "http://127.0.0.1:3871"
+      "default": "http://127.0.0.1:${ASKSEAL_PORT}",
+      "accepts": {
+        "kind": "url",
+        "protocols": ["http", "https"]
+      }
+    },
+    {
+      "name": "ASKSEAL_KEEP_VERSIONS",
+      "description": "Older values kept of each secret",
+      "default": "20",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "more": true
+    },
+    {
+      "name": "ASKSEAL_AUDIT_DAYS",
+      "description": "Days the record of who did what is kept. 0 keeps it",
+      "default": "365",
+      "accepts": {
+        "kind": "number",
+        "minimum": 0,
+        "maximum": 36500
+      },
+      "more": true
+    },
+    {
+      "name": "ASKSEAL_SESSION_HOURS",
+      "description": "Hours a person stays signed in",
+      "default": "12",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1,
+        "maximum": 720
+      },
+      "more": true
+    },
+    {
+      "name": "ASKSEAL_ALLOW_HTTP",
+      "description": "true also runs with a public address that is http and not on this machine",
+      "default": "false",
+      "accepts": {
+        "kind": "choice",
+        "options": ["true", "false"]
+      },
+      "more": true
+    },
+    {
+      "name": "ASKSEAL_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
     }
   ],
   "service": {
@@ -61,7 +126,12 @@
       "SECRETS_DATABASE_URL": "postgres://askseal:${ASKSEAL_DB_PASSWORD}@postgres:5432/askseal",
       "SECRETS_MASTER_KEY": "${ASKSEAL_MASTER_KEY}",
       "SECRETS_ADMIN_KEY": "${ASKSEAL_ADMIN_KEY}",
-      "SECRETS_PUBLIC_URL": "${ASKSEAL_PUBLIC_URL}"
+      "SECRETS_PUBLIC_URL": "${ASKSEAL_PUBLIC_URL}",
+      "SECRETS_KEEP_VERSIONS": "${ASKSEAL_KEEP_VERSIONS}",
+      "SECRETS_AUDIT_DAYS": "${ASKSEAL_AUDIT_DAYS}",
+      "SECRETS_SESSION_HOURS": "${ASKSEAL_SESSION_HOURS}",
+      "SECRETS_ALLOW_HTTP": "${ASKSEAL_ALLOW_HTTP}",
+      "SECRETS_LOG_LEVEL": "${ASKSEAL_LOG_LEVEL}"
     }
   }
 }

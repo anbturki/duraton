@@ -41,7 +41,56 @@
     {
       "name": "MODELWICKET_PRIVATE_ORIGINS",
       "description": "Model servers on your own network, such as http://host.docker.internal:11434",
-      "default": ""
+      "default": "",
+      "accepts": {
+        "kind": "urls"
+      }
+    },
+    {
+      "name": "MODELWICKET_MAX_REQUEST_BYTES",
+      "description": "The largest request, in bytes",
+      "default": "8388608",
+      "accepts": {
+        "kind": "number",
+        "minimum": 1024,
+        "maximum": 67108864
+      },
+      "more": true
+    },
+    {
+      "name": "MODELWICKET_IDLE_TIMEOUT_MS",
+      "description": "Milliseconds a model may be silent in the middle of an answer",
+      "default": "300000",
+      "accepts": {
+        "kind": "number",
+        "minimum": 100,
+        "maximum": 3600000
+      },
+      "more": true
+    },
+    {
+      "name": "MODELWICKET_LOG_LEVEL",
+      "description": "How much the server writes to its log",
+      "default": "info",
+      "accepts": {
+        "kind": "choice",
+        "options": [
+          "trace",
+          "debug",
+          "info",
+          "warn",
+          "error",
+          "fatal",
+          "silent"
+        ]
+      },
+      "more": true
+    }
+  ],
+  "afterwards": [
+    {
+      "text": "Add a model provider with your key there. Until then no model answers",
+      "link": "https://github.com/anbturki/modelwicket#readme"
     }
   ],
   "service": {
@@ -63,7 +112,11 @@
       "MODELS_DATABASE_PLAINTEXT_HOSTS": "postgres",
       "MODELS_ADMIN_KEY": "${MODELWICKET_ADMIN_KEY}",
       "MODELS_ENCRYPTION_KEY": "${MODELWICKET_ENCRYPTION_KEY}",
-      "MODELS_PRIVATE_ORIGINS": "${MODELWICKET_PRIVATE_ORIGINS}"
-    }
+      "MODELS_PRIVATE_ORIGINS": "${MODELWICKET_PRIVATE_ORIGINS}",
+      "MODELS_MAX_REQUEST_BYTES": "${MODELWICKET_MAX_REQUEST_BYTES}",
+      "MODELS_IDLE_TIMEOUT_MS": "${MODELWICKET_IDLE_TIMEOUT_MS}",
+      "MODELS_LOG_LEVEL": "${MODELWICKET_LOG_LEVEL}"
+    },
+    "callsThisMachine": true
   }
 }
