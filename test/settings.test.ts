@@ -110,6 +110,13 @@ test("settings are given by command, checked, and what is missing is said", asyn
   expect(good.output + bad.output).not.toMatch(/(good|bad)-key/);
   expect((await made.env()).AGENTPORCH_MODEL_KEY).toBe(GOOD_KEY);
   expect((await stat(join(made.folder, ".env"))).mode & 0o777).toBe(0o600);
+
+  const moved = ["--set", "AGENTPORCH_MODEL_URL=https://example.com/v1"];
+  const old = await run("add", "agentporch", "--yes", "--no-check", ...moved);
+  expect(old.output).toContain("AGENTPORCH_MODEL_KEY from .env to another");
+  const open = await withKey(GOOD_KEY, "http://example.com/v1");
+  expect(open.output).toContain("unencrypted over http");
+  expect([old.code, open.code]).toEqual([1, 1]);
 });
 
 for (const runtime of ["node", "bun"])
@@ -139,6 +146,19 @@ for (const runtime of ["node", "bun"])
       ...was
     } = parseEnv(older);
     expect(rest).toMatchObject(was);
+
+    const smtp = join(made.folder, "smtp.txt");
+    await Bun.write(smtp, "smtps://user:pass@mail.example.com");
+    const env = made.file(".env");
+    const allow = "ROWSIGNIN_SMTP_ALLOW_PLAINTEXT=";
+    const withMailbox = await env.text();
+    await env.write(
+      withMailbox.replace(`${allow}rowsignin-mail`, `${allow}true`),
+    );
+    const mail = ["--no-check", "--set-file", `ROWSIGNIN_SMTP_URL=${smtp}`];
+    const mailed = await run("add", "rowsignin", "--yes", ...mail);
+    expect(mailed.output).not.toContain("is still true");
+    expect(await env.text()).toContain(`${allow}false`);
 
     // A person's own file, and a value that Bun would fill in from the shell.
     const theirs = join(made.folder, "modules/rowsignin/compose.yaml");

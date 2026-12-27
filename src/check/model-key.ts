@@ -4,6 +4,7 @@ import {
   CHECK_TIMEOUT_MS,
   type Checker,
   type CheckOf,
+  isNearby,
   type Outcome,
   reachableHost,
   refused,
@@ -60,6 +61,11 @@ async function checkCompatible({ key, url }: ModelCheck): Promise<Outcome> {
   if (url === "") return refused("The provider compatible needs its address");
   const address = new URL(url);
   const { host } = address;
+  if (address.protocol !== "https:" && !isNearby(address.hostname)) {
+    return refused(
+      `${host} would get the key unencrypted over http, so it was not sent. Use an https address`,
+    );
+  }
   address.hostname = reachableHost(address.hostname);
   const list = `${address.href.replace(/\/+$/, "")}/models`;
   const status = await statusOf(list, { authorization: `Bearer ${key}` });

@@ -101,8 +101,10 @@ async function keptPaths(
   return kept;
 }
 
-const given = async (options: GivenOptions): Promise<Given> =>
-  readGiven(options, await secretNames());
+const given = async (
+  options: GivenOptions,
+  chosen: readonly LoadedManifest[],
+): Promise<Given> => readGiven(options, await secretNames(chosen));
 
 /** A key that is refused ends the command. When nobody could be asked, the person says whether to go on. */
 async function tryKeys(draft: Draft, options: WriteOptions): Promise<void> {
@@ -165,7 +167,7 @@ const projectRoot = () => realpath(process.cwd());
 async function init(folder: string | undefined, options: WriteOptions) {
   if (folder !== undefined) await mkdir(resolve(folder), { recursive: true });
   const root = await realpath(resolve(folder ?? "."));
-  const draft = await Draft.open(root, await given(options));
+  const draft = await Draft.open(root, await given(options, []));
   await planInit(draft);
   await planSettings(draft, []);
   const isWritten = await carryOut(draft, { ...options, yes: true }, []);
@@ -173,16 +175,16 @@ async function init(folder: string | undefined, options: WriteOptions) {
 }
 
 async function add(names: readonly string[], options: AddOptions) {
-  const draft = await Draft.open(await projectRoot(), await given(options));
   const registry = openRegistry(options.registry);
   const chosen: LoadedManifest[] = [];
   for (const name of new Set(names)) {
-    if (name === GATEWAY) {
-      await planGateway(draft);
-      continue;
-    }
-    chosen.push(await loadManifest(name, registry));
+    if (name !== GATEWAY) chosen.push(await loadManifest(name, registry));
   }
+  const draft = await Draft.open(
+    await projectRoot(),
+    await given(options, chosen),
+  );
+  if (names.includes(GATEWAY)) await planGateway(draft);
   const added = await planModules(draft, chosen);
   await draft.writeGateway();
   const isWritten = await carryOut(draft, options, added);

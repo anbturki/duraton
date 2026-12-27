@@ -1,3 +1,4 @@
+import { refuseMovedKeys } from "./check/index.ts";
 import {
   ALLOWED_ORIGINS,
   BUILT_IN,
@@ -285,6 +286,21 @@ function planVariables(draft: Draft, manifest: Manifest): void {
   }
 }
 
+/** What a person sets may need another value beside it. One this tool wrote, now or in an earlier release, makes way. */
+function planAlongside(draft: Draft, { settings }: Manifest): void {
+  for (const { name, alongside = {} } of settings) {
+    if (!draft.given.has(name)) continue;
+    for (const [other, value] of Object.entries(alongside)) {
+      const theirs = settings.find((each) => each.name === other);
+      const current = draft.value(other);
+      if (!theirs || current === undefined || draft.given.has(other)) continue;
+      const isOurs =
+        current === theirs.default || theirs.replaces.includes(current);
+      if (isOurs) draft.change(other, theirs.description, value);
+    }
+  }
+}
+
 /** Only for modules of this package: a description from elsewhere would read as advice of this tool. */
 function adviseOnSettings(draft: Draft, loaded: LoadedManifest): void {
   if (!isBuiltIn(loaded)) return;
@@ -393,6 +409,7 @@ async function planAdd(draft: Draft, loaded: LoadedManifest): Promise<void> {
   await refuseUnread(draft, manifest);
   claimVariables(draft, loaded);
   planVariables(draft, manifest);
+  planAlongside(draft, manifest);
   adviseOnSettings(draft, loaded);
   const isUpdate = Object.hasOwn(draft.state.modules, manifest.name);
   draft.state.modules[manifest.name] = {
@@ -636,30 +653,28 @@ export async function planSettings(
         );
       }
     }
-    for (const [other, value] of Object.entries(setting.alongside ?? {})) {
-      const theirs = settings.get(other);
-      const isTheirs =
-        draft.given.has(other) || draft.value(other) !== theirs?.default;
-      if (theirs && !isTheirs) draft.change(other, theirs.description, value);
-    }
   }
   for (const manifest of added) followPorts(draft, manifest);
 }
 
-/** Says which names hold a secret. One this package does not know is judged by how it reads. */
-export async function secretNames(): Promise<(name: string) => boolean> {
+/** Says which names hold a secret. One that neither this package nor `chosen` knows is judged by how it reads. */
+export async function secretNames(
+  chosen: readonly LoadedManifest[],
+): Promise<(name: string) => boolean> {
   const builtIn = openRegistry(undefined);
   const { modules } = await builtIn.index();
   const manifests = await Promise.all(
     modules.map(({ name }) => loadManifest(name, builtIn)),
   );
+  const settingsOf = (loaded: readonly LoadedManifest[]) =>
+    loaded.flatMap(({ manifest }) => moduleGroup(manifest).settings);
   const isSecret = new Map(
-    manifests.flatMap(({ manifest }) =>
-      moduleGroup(manifest).settings.map(
-        ({ name, secret }) => [name, secret] as const,
-      ),
-    ),
+    settingsOf(manifests).map(({ name, secret }) => [name, secret] as const),
   );
+  // One from elsewhere can only add to the secrets.
+  for (const { name, secret } of settingsOf(chosen)) {
+    if (secret) isSecret.set(name, true);
+  }
   return (name) => isSecret.get(name) ?? SECRET_NAME.test(name);
 }
 
@@ -738,6 +753,10 @@ export async function planModules(
   }
   await planCallers(draft, added, listNow() !== list);
   await planSettings(
+    draft,
+    added.map(({ manifest }) => manifest),
+  );
+  refuseMovedKeys(
     draft,
     added.map(({ manifest }) => manifest),
   );

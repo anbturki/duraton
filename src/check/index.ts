@@ -1,5 +1,6 @@
-import { CHECK_KIND } from "../constants.ts";
+import { CHECK_KIND, ENV_FILE, MODEL_PROVIDER } from "../constants.ts";
 import type { Draft } from "../draft.ts";
+import { Failure } from "../failure.ts";
 import { type Check, type Manifest, referencesIn } from "../manifest.ts";
 import { type Outcome, refused } from "./checker.ts";
 import { checkModelKey } from "./model-key.ts";
@@ -33,6 +34,63 @@ function filled(
     field === "kind" ? template : draft.resolvedIn(template, defaults),
   ]);
   return { ...check, ...Object.fromEntries(entries) };
+}
+
+const defaultsOf = ({ settings }: Manifest) =>
+  new Map(settings.map((each) => [each.name, each.default] as const));
+
+/** The fields that say where keys go, and the keys. A mail server's address holds its own login. */
+function deliveryOf(
+  check: Check,
+  provider: string,
+): { places: string[]; keys: string[] } {
+  switch (check.kind) {
+    case CHECK_KIND.modelKey:
+      return {
+        places:
+          provider === MODEL_PROVIDER.compatible
+            ? [check.provider, check.url]
+            : [check.provider],
+        keys: [check.key],
+      };
+    case CHECK_KIND.smtpLogin:
+      return { places: [], keys: [] };
+    case CHECK_KIND.s3:
+      return {
+        places: [check.endpoint],
+        keys: [check.accessKeyId, check.secretAccessKey],
+      };
+  }
+}
+
+/** A key in `.env` was given for one server. Another one gets it only when a person gives it again. */
+export function refuseMovedKeys(
+  draft: Draft,
+  manifests: readonly Manifest[],
+): void {
+  for (const manifest of manifests) {
+    const defaults = defaultsOf(manifest);
+    const before = (name: string) =>
+      draft.valueBefore(name) ?? defaults.get(name) ?? "";
+    for (const check of manifest.checks) {
+      const now = filled(check, draft, defaults);
+      const provider = now.kind === CHECK_KIND.modelKey ? now.provider : "";
+      const { places, keys } = deliveryOf(check, provider);
+      const moved = places
+        .flatMap(referencesIn)
+        .filter(
+          (name) =>
+            draft.given.has(name) && draft.given.get(name) !== before(name),
+        );
+      const old = keys
+        .flatMap(referencesIn)
+        .filter((name) => draft.valueBefore(name) && !draft.given.has(name));
+      if (!moved.length || !old.length) continue;
+      throw new Failure(
+        `${moved.join(", ")} would send ${old.join(", ")} from ${ENV_FILE} to another server. Give the key for that server too, on the page or with ${old.map((name) => `--set-file ${name}=<file>`).join(" ")}. Nothing was written.`,
+      );
+    }
+  }
 }
 
 /** The key that is tried, and the server it is tried at. An empty address is one the provider is known by. */
@@ -84,12 +142,10 @@ export async function checkKeys(
   manifests: readonly Manifest[],
   onlyGiven: boolean,
 ): Promise<Checked[]> {
-  const wanted = manifests.flatMap(({ name: module, checks, settings }) => {
-    const defaults = new Map(
-      settings.map((each) => [each.name, each.default] as const),
-    );
-    return checks.map((check) => ({
-      module,
+  const wanted = manifests.flatMap((manifest) => {
+    const defaults = defaultsOf(manifest);
+    return manifest.checks.map((check) => ({
+      module: manifest.name,
       check: filled(check, draft, defaults),
       names: namesOf(check),
     }));

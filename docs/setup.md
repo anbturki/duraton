@@ -36,6 +36,8 @@ At the end the page lists what is still missing, and what does not work until th
 
 A check only reads: it asks an AI provider about the model, signs in to a mail server and leaves without sending, or lists one file of a bucket.
 
+A key goes only to the server it was given for. When you change the provider or its address, give the key again too, or nothing is written.
+
 It writes the same files as `init`, `add` and `remove`. To bring a module to a newer version, or to add one from another registry, use `add`.
 
 Docker Compose tells projects apart by the `name:` in `compose.yaml` alone. A new project gets its folder's name and four random characters. If you copy a project's folder, give the copy another name, or both use the same containers and data. The page does not start a project while another folder has containers of the same name.

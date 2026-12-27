@@ -122,7 +122,7 @@ Adding agentporch adds durarun too, and makes `agents/index.ts`, with one small 
    npx @duraton/cli@next add agentporch --set-file AGENTPORCH_MODEL_KEY=-
    ```
 
-   For another provider or model, add `--set AGENTPORCH_MODEL_PROVIDER=openai --set AGENTPORCH_MODEL_NAME=<model>`.
+   For another provider or model, add `--set AGENTPORCH_MODEL_PROVIDER=openai --set AGENTPORCH_MODEL_NAME=<model>`. To change the provider later, give its key again in the same command.
 2. Ask the agent:
 
    ```sh
@@ -187,6 +187,8 @@ services:
 ### A server on your own machine
 
 For a module, `localhost` is its own container. Write `host.docker.internal` for a model, mail or S3 server that runs on your machine. On Linux that server must also listen on Docker's address of the machine, often `172.17.0.1`, and not on `127.0.0.1` alone. The check runs on the machine itself, so it cannot tell.
+
+A model server that is not on your machine or a private address needs `https`, or the check does not send it the key.
 
 ### Ports
 
